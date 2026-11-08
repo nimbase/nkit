@@ -6,7 +6,7 @@
 ## call `refreshDockMenu` to repaint the tile. Item clicks route through
 ## the existing `MenuItemClickedEvent` / `globalItemClickSink` path.
 
-when defined(macosx):
+when defined(macosx) and not defined(ios):
   import ./application
   import ./menu
   import ./platform/macos/nsfunctions

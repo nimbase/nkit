@@ -17,7 +17,7 @@ proc newImageEmpty(): Image =
   result = Image(handle: 0, source: "", formatValue: "Unknown")
 
 proc fromImageFile*(path: string): Image =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     let handle = naImageFromFile(path.cstring)
     if handle == 0:
       return nil
@@ -33,7 +33,7 @@ proc fromImageFile*(path: string): Image =
     return nil
 
 proc fromBase64*(data: string): Image =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     let handle = naImageFromBase64(data.cstring)
     if handle == 0:
       return nil
@@ -51,7 +51,7 @@ proc fromBase64*(data: string): Image =
     return nil
 
 proc exists*(img: Image): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naImageExists(img.handle)
   else:
     false
@@ -66,23 +66,23 @@ proc getSource*(img: Image): string =
   img.source
 
 proc toBase64*(img: Image): string =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     $naImageToBase64(img.handle)
   else:
     ""
 
 proc saveToFile*(img: Image, path: string): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naImageSaveToFile(img.handle, path.cstring)
   else:
     false
 
 proc free*(img: Image) =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naImageDestroy(img.handle)
 
 proc nativePtr*(img: Image): pointer =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naImageNativePtr(img.handle)
   else:
     nil

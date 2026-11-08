@@ -186,6 +186,7 @@ proc naWindowSetDragRegion*(id: uint32, height: float64) {.importc: "na_window_s
 proc naWindowGetDragRegion*(id: uint32): float64 {.importc: "na_window_get_drag_region".}
 proc naWindowSetVisualEffect*(id: uint32, effect: cint) {.importc: "na_window_set_visual_effect".}
 proc naWindowGetVisualEffect*(id: uint32): cint {.importc: "na_window_get_visual_effect".}
+proc naWindowSetTransparent*(id: uint32, transparent: bool) {.importc: "na_window_set_transparent".}
 
 proc naWindowStartDragging*(id: uint32) {.importc: "na_window_start_dragging".}
 proc naWindowListIds*(outIds: ptr uint32, maxCount: cint): cint {.importc: "na_window_list_ids".}
@@ -563,6 +564,8 @@ proc naWebviewSetContextMenuEnabled*(viewPtr: pointer, enabled: bool) {.
   importc: "na_webview_set_context_menu_enabled".}
 proc naWebviewGetContextMenuEnabled*(viewPtr: pointer): bool {.
   importc: "na_webview_get_context_menu_enabled".}
+proc naWebviewSetTransparent*(viewPtr: pointer, transparent: bool) {.
+  importc: "na_webview_set_transparent".}
 proc naWebviewFire*(widgetId: uint32, kind: cint, arg1, arg2: cstring,
                     num: float64, num2: uint64) {.
   importc: "na_webview_fire".}
@@ -589,6 +592,7 @@ proc naToastActiveCount*(): cint {.importc: "na_toast_active_count".}
 proc naViewDestroy*(viewPtr: pointer) {.importc: "na_view_destroy".}
 proc naViewSetHidden*(viewPtr: pointer, hidden: bool) {.importc: "na_view_set_hidden".}
 proc naViewIsHidden*(viewPtr: pointer): bool {.importc: "na_view_is_hidden".}
+proc naViewFocus*(viewPtr: pointer) {.importc: "na_view_focus".}
 proc naViewSetTooltip*(viewPtr: pointer, tooltip: cstring) {.importc: "na_view_set_tooltip".}
 proc naViewGetTooltip*(viewPtr: pointer): cstring {.importc: "na_view_get_tooltip".}
 proc naViewSetTag*(viewPtr: pointer, tag: cint) {.importc: "na_view_set_tag".}
@@ -864,6 +868,8 @@ proc naPopoverSetCloseCallback*(fn: NaPopoverCloseFn) {.importc: "na_popover_set
 
 # Split views (NSSplitView)
 {.compile: "widgets/splitview.m".}
+{.compile: "widgets/tabbed.m".}
+{.compile: "widgets/tabstrip.m".}
 proc naSplitViewCreate*(vertical: bool): pointer {.importc: "na_split_view_create".}
 proc naSplitViewAddPane*(viewPtr: pointer, child: pointer) {.importc: "na_split_view_add_pane".}
 proc naSplitViewSetDividerThickness*(viewPtr: pointer, thickness: float64) {.importc: "na_split_view_set_divider_thickness".}
@@ -916,6 +922,60 @@ proc naViewGetContextMenu*(viewPtr: pointer): uint32 {.
   importc: "na_view_get_context_menu".}
 proc naViewOpenContextMenu*(viewPtr: pointer): bool {.
   importc: "na_view_open_context_menu".}
+
+# Parking tab host (widgets/tabbed.m). Non-current children are parked
+# off-screen, never hidden or removed, so WebViews keep their layers
+# and pages never observe document.hidden.
+proc naTabhostShow*(hostPtr, childPtr: pointer) {.
+  importc: "na_tabhost_show".}
+proc naTabhostParkingX*(): float64 {.importc: "na_tabhost_parking_x_value".}
+
+# Native tab strip (widgets/tabstrip.m). Cells are (title, id) pairs;
+# only indices and ids cross the bridge. Event kinds: 0 select(index),
+# 1 close(index), 2 newtab, 3 move(from, to).
+type NaTabstripEventFn* = proc(widgetId: uint32, kind: cint, a, b: int64,
+                               ctx: pointer) {.cdecl.}
+proc naTabstripSetEventCallback*(fn: NaTabstripEventFn, ctx: pointer) {.
+  importc: "na_tabstrip_set_event_callback".}
+proc naTabstripCreate*(widgetId: uint32): pointer {.
+  importc: "na_tabstrip_create".}
+proc naTabstripFree*(widgetId: uint32, viewPtr: pointer) {.
+  importc: "na_tabstrip_free".}
+proc naTabstripSetTabs*(viewPtr: pointer, titles: ptr cstring,
+                         ids: ptr uint64, count: cint) {.
+  importc: "na_tabstrip_set_tabs".}
+proc naTabstripSelect*(viewPtr: pointer, index: int64) {.
+  importc: "na_tabstrip_select".}
+proc naTabstripSelected*(viewPtr: pointer): int64 {.
+  importc: "na_tabstrip_selected".}
+proc naTabstripCount*(viewPtr: pointer): cint {.
+  importc: "na_tabstrip_count".}
+proc naTabstripTitle*(viewPtr: pointer, index: cint): cstring {.
+  importc: "na_tabstrip_title".}
+proc naTabstripPlusArmed*(viewPtr: pointer): bool {.
+  importc: "na_tabstrip_plus_armed".}
+proc naTabstripSetLeadingInset*(viewPtr: pointer, points: float64) {.
+  importc: "na_tabstrip_set_leading_inset".}
+proc naTabstripCellFrame*(viewPtr: pointer, index: cint, outX, outW: ptr float64) {.
+  importc: "na_tabstrip_cell_frame".}
+proc naTabstripCloseFrame*(viewPtr: pointer, index: cint, outX, outY, outW, outH: ptr float64) {.
+  importc: "na_tabstrip_close_frame".}
+proc naTabstripFire*(widgetId: uint32, kind: cint, a, b: int64) {.
+  importc: "na_tabstrip_fire".}
+proc naTabstripTestClick*(viewPtr: pointer, index: cint, isClose: bool) {.
+  importc: "na_tabstrip_test_click".}
+proc naTabstripHitTest*(viewPtr: pointer, x, y: float64): int64 {.
+  importc: "na_tabstrip_hit_test".}
+proc naTabstripDebugTree*(viewPtr: pointer): cstring {.
+  importc: "na_tabstrip_debug_tree".}
+proc naTabstripWindowHitClass*(viewPtr: pointer, x, y: float64): cstring {.
+  importc: "na_tabstrip_window_hit_class".}
+proc naTabstripMousedownCount*(): cint {.importc: "na_tabstrip_mousedown_count".}
+proc naTabstripMousedownReset*() {.importc: "na_tabstrip_mousedown_reset".}
+proc naTabstripTestSendDown*(viewPtr: pointer, x, y: float64) {.
+  importc: "na_tabstrip_test_send_down".}
+proc naTabstripTestRealClick*(viewPtr: pointer, x, y: float64) {.
+  importc: "na_tabstrip_test_real_click".}
 
 # Tables (NSTableView) and outlines (NSOutlineView). Event kinds, table:
 # 0 selection, 1 sort(col=a, ascending=b), 2 activate. Outline:

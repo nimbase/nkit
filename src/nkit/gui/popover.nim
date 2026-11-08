@@ -43,14 +43,14 @@ when defined(macosx) or defined(ios) or defined(linux):
       emit(p, newPopoverClosedEvent(p.id))
 
 proc ensurePopoverCallbacks() =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     if not popoverCallbacksArmed:
       naPopoverSetCloseCallback(popoverCloseTrampoline)
       popoverCallbacksArmed = true
 
 proc newPopover*(width = 240.0, height = 160.0): Popover =
   ensurePopoverCallbacks()
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     let h = naPopoverCreate()
     let contentPtr = naPopoverContentView(h)
     naPopoverSetSize(h, width, height)
@@ -65,15 +65,15 @@ proc newPopover*(width = 240.0, height = 160.0): Popover =
     popoversLive[h] = result
 
 proc show*(p: Popover, anchor: View, edge: PopoverEdge = peBottom) =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naPopoverShow(p.handle, anchor.native, cint(ord(edge)))
 
 proc close*(p: Popover) =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naPopoverClose(p.handle)
 
 proc isShown*(p: Popover): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naPopoverIsShown(p.handle)
   else:
     false
@@ -88,7 +88,7 @@ proc fireClosedSimulated*(p: Popover) =
     popoverCloseTrampoline(p.handle, nil)
 
 proc destroy*(p: Popover) =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     popoversLive.del(p.handle)
     naPopoverDestroy(p.handle)
   shutdownEmitter[GuiEvent](p)

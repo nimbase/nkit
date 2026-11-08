@@ -96,3 +96,31 @@ void na_textarea_fire_change(uint32_t widget_id) {
     g_textarea_fn(widget_id, NULL);
   }
 }
+
+typedef void (*na_textarea_focus_fn)(uint32_t widget_id, bool focused,
+                                     void* ctx);
+
+static na_textarea_focus_fn g_textarea_focus_fn = NULL;
+static void* g_textarea_focus_ctx = NULL;
+
+void na_textarea_set_focus_callback(na_textarea_focus_fn fn, void* ctx) {
+  g_textarea_focus_fn = fn;
+  g_textarea_focus_ctx = ctx;
+  // Focus events are delivered through fire_focus (programmatic/test
+  // path); UITextView delegate wiring arrives with the focus phase.
+  // Stored here so the trampoline is never a dangling NULL.
+}
+
+void na_textarea_set_allows_undo(uint32_t widget_id, void* ptr, bool allow) {
+  // UITextView has no per-keystroke undo toggle; the app-level
+  // NSUndoManager equivalent is out of scope. No-op for API parity.
+  (void)widget_id;
+  (void)ptr;
+  (void)allow;
+}
+
+void na_textarea_fire_focus(uint32_t widget_id, bool focused) {
+  if (g_textarea_focus_fn) {
+    g_textarea_focus_fn(widget_id, focused, g_textarea_focus_ctx);
+  }
+}

@@ -70,6 +70,13 @@ proc isHidden*(v: View): bool =
   else:
     false
 
+proc focus*(v: View) =
+  ## Moves keyboard focus to this view (first responder). No-op when
+  ## the view is not in a shown window yet.
+  when defined(macosx):
+    if not v.isNil and not v.native.isNil:
+      naViewFocus(v.native)
+
 proc setTooltip*(v: View, tooltip: string) =
   when defined(macosx) or defined(ios) or defined(linux):
     naViewSetTooltip(v.native, tooltip.cstring)

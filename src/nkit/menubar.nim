@@ -6,7 +6,7 @@
 ## the usual `MenuItemClickedEvent`; items carrying a `StandardSelector`
 ## are handled natively by AppKit and never emit Nim events.
 
-when defined(macosx):
+when defined(macosx) and not defined(ios):
   import ./menu
   import ./application
   import ./foundation/keyboard

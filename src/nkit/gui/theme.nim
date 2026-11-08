@@ -36,7 +36,7 @@ proc sharedTheme*(): Theme =
   result = sharedThemeInstance
 
 proc ensureThemeCallback(t: Theme) =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     if not t.armed:
       naThemeSetChangedCallback(themeChangedTrampoline, cast[pointer](t))
       t.armed = true
@@ -51,7 +51,7 @@ proc triggerAppearanceChanged*() =
   emitAsync(t, newAppearanceChangedEvent())
 
 proc isDarkMode*(): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naThemeIsDark()
   else:
     false

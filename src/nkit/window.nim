@@ -394,6 +394,14 @@ proc getBackgroundColor*(w: Window): Color =
   else:
     colorWhite
 
+proc setTransparentBackground*(w: Window, enabled: bool) =
+  ## Makes the window itself see-through (non-opaque + clear background)
+  ## so transparent content - e.g. a WKWebView with
+  ## `setTransparentBackground` and a transparent page - shows the
+  ## desktop. Disabling restores the stock opaque window. Default off.
+  when defined(macosx) or defined(ios) or defined(linux):
+    naWindowSetTransparent(w.nativeKey, enabled)
+
 # Interaction
 
 proc startDragging*(w: Window) =

@@ -27,6 +27,19 @@
 {.compile: "widgets/hover_router.m".}
 {.compile: "widgets/colorwell.m".}
 {.compile: "widgets/split_view.m".}
+{.compile: "widgets/image.m".}
+{.compile: "widgets/clipboard.m".}
+{.compile: "widgets/prefs.m".}
+{.compile: "widgets/keychain.m".}
+{.compile: "widgets/services.m".}
+{.compile: "widgets/notifications.m".}
+{.compile: "widgets/alert.m".}
+{.compile: "widgets/filedialog.m".}
+{.compile: "widgets/menu.m".}
+{.compile: "widgets/drag_drop.m".}
+{.compile: "widgets/hover.m".}
+{.compile: "widgets/popover.m".}
+{.compile: "widgets/toolbar.m".}
 {.compile: "widgets/dispatcher.m".}
 {.passc: "-fobjc-arc".}
 {.passl: "-framework UIKit".}
@@ -34,6 +47,9 @@
 {.passl: "-framework CoreGraphics".}
 {.passl: "-framework QuartzCore".}
 {.passl: "-framework WebKit".}
+{.passl: "-framework UserNotifications".}
+{.passl: "-framework Security".}
+{.passl: "-framework UniformTypeIdentifiers".}
 
 ## UIKit shim declarations for iOS. Proc names and signatures mirror
 ## nkit/platform/macos/nsfunctions.nim so service modules stay
@@ -52,6 +68,10 @@ proc naAppQuit*() {.importc: "na_app_quit".}
 proc naAppStop*() {.importc: "na_app_stop".}
 proc naAppSetDockMenu*(menuId: uint32) {.importc: "na_app_set_dock_menu".}
 proc naAppDockMenu*(): uint32 {.importc: "na_app_dock_menu".}
+proc naAppSetMainMenu*(menuId: uint32) {.importc: "na_app_set_main_menu".}
+proc naAppGetMainMenu*(): uint32 {.importc: "na_app_get_main_menu".}
+proc naAppSetDockReopenCallback*(fn: NaAppFn, ctx: pointer) {.
+  importc: "na_app_set_dock_reopen_callback".}
 proc naAppSetIcon*(utf8Path: cstring): bool {.importc: "na_app_set_icon".}
 proc naAppSetDockIconVisible*(visible: bool): bool {.
   importc: "na_app_set_dock_icon_visible".}
@@ -207,6 +227,8 @@ proc naWindowSetTitleBarStyle*(id: uint32, style: cint) {.
   importc: "na_window_set_title_bar_style".}
 proc naWindowGetTitleBarStyle*(id: uint32): cint {.
   importc: "na_window_get_title_bar_style".}
+proc naWindowSetTransparent*(id: uint32, transparent: bool) {.
+  importc: "na_window_set_transparent".}
 proc naWindowSetDragRegion*(id: uint32, height: float64) {.
   importc: "na_window_set_drag_region".}
 proc naWindowGetDragRegion*(id: uint32): float64 {.
@@ -302,8 +324,7 @@ proc naViewGetTooltip*(viewPtr: pointer): cstring {.
 proc naViewSetFrameCallback*(viewPtr: pointer, fn: NaFrameChangedFn,
                              ctx: pointer) {.
   importc: "na_view_set_frame_callback".}
-proc naViewSetDropEnabled*(viewPtr: pointer, enabled: bool, widgetId: cuint) {.
-  importc: "na_view_set_drop_enabled".}
+proc naViewFocus*(viewPtr: pointer) {.importc: "na_view_focus".}
 
 # --- theme ------------------------------------------------------------------
 
@@ -598,6 +619,105 @@ proc naWebviewAddMessageHandler*(viewPtr: pointer; name: cstring) {.
 proc naWebviewFire*(widgetId: uint32; kind: cint; arg1, arg2: cstring;
                     num: float64; num2: uint64) {.
   importc: "na_webview_fire".}
+proc naWebviewCreateEx*(widgetId: uint32; javaScriptEnabled: bool;
+                        persistent: bool; userAgent: cstring;
+                        appName: cstring): pointer {.
+  importc: "na_webview_create_ex".}
+proc naWebviewRemoveMessageHandler*(viewPtr: pointer; name: cstring) {.
+  importc: "na_webview_remove_message_handler".}
+proc naWebviewRemoveAllMessageHandlers*(viewPtr: pointer) {.
+  importc: "na_webview_remove_all_message_handlers".}
+proc naWebviewAddUserScript*(viewPtr: pointer; source: cstring; atEnd: bool;
+                             mainFrameOnly: bool) {.
+  importc: "na_webview_add_user_script".}
+proc naWebviewRemoveAllUserScripts*(viewPtr: pointer) {.
+  importc: "na_webview_remove_all_user_scripts".}
+proc naWebviewAddContentRule*(viewPtr: pointer; json: cstring;
+                              identifier: cstring) {.
+  importc: "na_webview_add_content_rule".}
+proc naWebviewRemoveAllContentRules*(viewPtr: pointer) {.
+  importc: "na_webview_remove_all_content_rules".}
+proc naWebviewSetUserAgent*(viewPtr: pointer; userAgent: cstring) {.
+  importc: "na_webview_set_user_agent".}
+proc naWebviewGetUserAgent*(viewPtr: pointer): cstring {.
+  importc: "na_webview_get_user_agent".}
+proc naWebviewSetBackForwardGestures*(viewPtr: pointer; enabled: bool) {.
+  importc: "na_webview_set_backforward_gestures".}
+proc naWebviewGetBackForwardGestures*(viewPtr: pointer): bool {.
+  importc: "na_webview_get_backforward_gestures".}
+proc naWebviewSetMagnification*(viewPtr: pointer; m: float64; cx: float64;
+                                cy: float64) {.
+  importc: "na_webview_set_magnification".}
+proc naWebviewGetMagnification*(viewPtr: pointer): float64 {.
+  importc: "na_webview_get_magnification".}
+proc naWebviewSetAllowsMagnification*(viewPtr: pointer; allowed: bool) {.
+  importc: "na_webview_set_allows_magnification".}
+proc naWebviewSetPageZoom*(viewPtr: pointer; zoom: float64) {.
+  importc: "na_webview_set_page_zoom".}
+proc naWebviewGetPageZoom*(viewPtr: pointer): float64 {.
+  importc: "na_webview_get_page_zoom".}
+proc naWebviewReloadFromOrigin*(viewPtr: pointer) {.
+  importc: "na_webview_reload_from_origin".}
+proc naWebviewLoadFileUrl*(viewPtr: pointer; path: cstring;
+                           readAccess: cstring) {.
+  importc: "na_webview_load_file_url".}
+proc naWebviewLoadData*(viewPtr: pointer; data: cstring; mime: cstring;
+                        encoding: cstring; baseUrl: cstring) {.
+  importc: "na_webview_load_data".}
+proc naWebviewBackCount*(viewPtr: pointer): cint {.
+  importc: "na_webview_back_count".}
+proc naWebviewForwardCount*(viewPtr: pointer): cint {.
+  importc: "na_webview_forward_count".}
+proc naWebviewHistoryUrl*(viewPtr: pointer; forward: bool;
+                          index: cint): cstring {.
+  importc: "na_webview_history_url".}
+proc naWebviewHistoryTitle*(viewPtr: pointer; forward: bool;
+                            index: cint): cstring {.
+  importc: "na_webview_history_title".}
+proc naWebviewGoToOffset*(viewPtr: pointer; offset: cint): bool {.
+  importc: "na_webview_go_to_offset".}
+proc naWebviewSetPolicyMode*(viewPtr: pointer; mode: cint) {.
+  importc: "na_webview_set_policy_mode".}
+proc naWebviewGetPolicyMode*(viewPtr: pointer): cint {.
+  importc: "na_webview_get_policy_mode".}
+proc naWebviewDecideNavigation*(decisionId: uint64; allow: bool) {.
+  importc: "na_webview_decide_navigation".}
+proc naWebviewCompleteAlert*(completionId: uint64) {.
+  importc: "na_webview_complete_alert".}
+proc naWebviewCompleteConfirm*(completionId: uint64; confirmed: bool) {.
+  importc: "na_webview_complete_confirm".}
+proc naWebviewCompletePrompt*(completionId: uint64; text: cstring;
+                              cancelled: bool) {.
+  importc: "na_webview_complete_prompt".}
+proc naWebviewCreatePdf*(viewPtr: pointer; requestId: uint64) {.
+  importc: "na_webview_create_pdf".}
+proc naWebviewSnapshot*(viewPtr: pointer; requestId: uint64) {.
+  importc: "na_webview_snapshot".}
+proc naWebviewGetCookies*(viewPtr: pointer; requestId: uint64) {.
+  importc: "na_webview_get_cookies".}
+proc naWebviewSetCookie*(viewPtr: pointer; name: cstring; value: cstring;
+                         domain: cstring; path: cstring;
+                         maxAgeSec: float64) {.
+  importc: "na_webview_set_cookie".}
+proc naWebviewDeleteCookie*(viewPtr: pointer; name: cstring) {.
+  importc: "na_webview_delete_cookie".}
+proc naWebviewClearWebsiteData*(viewPtr: pointer; cookies: bool; cache: bool;
+                                storage: bool; sinceUnix: float64) {.
+  importc: "na_webview_clear_website_data".}
+proc naWebviewClearAllWebsiteData*(viewPtr: pointer) {.
+  importc: "na_webview_clear_all_website_data".}
+proc naWebviewFind*(viewPtr: pointer; text: cstring; backwards: bool;
+                    caseSensitive: bool; wraps: bool; requestId: uint64) {.
+  importc: "na_webview_find".}
+proc naWebviewHideFind*(viewPtr: pointer) {.
+  importc: "na_webview_hide_find".}
+proc naWebviewPrint*(viewPtr: pointer) {.importc: "na_webview_print".}
+proc naWebviewSetContextMenuEnabled*(viewPtr: pointer; enabled: bool) {.
+  importc: "na_webview_set_context_menu_enabled".}
+proc naWebviewGetContextMenuEnabled*(viewPtr: pointer): bool {.
+  importc: "na_webview_get_context_menu_enabled".}
+proc naWebviewSetTransparent*(viewPtr: pointer; transparent: bool) {.
+  importc: "na_webview_set_transparent".}
 
 # --- input ------------------------------------------------------------------
 
@@ -650,9 +770,13 @@ proc naInputSetKeyCallback*(fn: NaInputKeyFn; ctx: pointer) {.
 
 type
   NaTextAreaEventFn* = proc (widgetId: uint32; ctx: pointer) {.cdecl.}
+  NaTextAreaFocusFn* = proc (widgetId: uint32; focused: bool;
+                             ctx: pointer) {.cdecl.}
 
 proc naTextAreaSetEventCallback*(fn: NaTextAreaEventFn; ctx: pointer) {.
   importc: "na_textarea_set_event_callback".}
+proc naTextAreaSetFocusCallback*(fn: NaTextAreaFocusFn; ctx: pointer) {.
+  importc: "na_textarea_set_focus_callback".}
 proc naTextAreaCreate*(widgetId: uint32): pointer {.
   importc: "na_textarea_create".}
 proc naTextAreaFree*(widgetId: uint32; viewPtr: pointer) {.
@@ -666,8 +790,13 @@ proc naTextAreaSetEditable*(widgetId: uint32; viewPtr: pointer;
   importc: "na_textarea_set_editable".}
 proc naTextAreaIsEditable*(widgetId: uint32; viewPtr: pointer): bool {.
   importc: "na_textarea_is_editable".}
+proc naTextAreaSetAllowsUndo*(widgetId: uint32; viewPtr: pointer;
+                              allow: bool) {.
+  importc: "na_textarea_set_allows_undo".}
 proc naTextAreaFireChange*(widgetId: uint32) {.
   importc: "na_textarea_fire_change".}
+proc naTextAreaFireFocus*(widgetId: uint32; focused: bool) {.
+  importc: "na_textarea_fire_focus".}
 
 # --- imageview --------------------------------------------------------------
 
@@ -756,3 +885,329 @@ proc naToastShow*(title, message: cstring; durationMs, offsetY,
   importc: "na_toast_show".}
 proc naToastClose*(toastId: uint32) {.importc: "na_toast_close".}
 proc naToastActiveCount*(): cint {.importc: "na_toast_active_count".}
+
+# --- hover views (selectable rows for accordion/sidebar) -------------------------
+
+type
+  NaHoverEventFn* = proc(widgetId: uint32, ctx: pointer) {.cdecl.}
+
+proc naHoverSetEventCallback*(fn: NaHoverEventFn, ctx: pointer) {.
+  importc: "na_hover_set_event_callback".}
+proc naHoverViewCreate*(widgetId: uint32): pointer {.
+  importc: "na_hover_view_create".}
+proc naHoverViewFree*(widgetId: uint32, viewPtr: pointer) {.
+  importc: "na_hover_view_free".}
+proc naHoverViewSetSelected*(viewPtr: pointer, selected: bool) {.
+  importc: "na_hover_view_set_selected".}
+proc naHoverViewIsSelected*(viewPtr: pointer): bool {.
+  importc: "na_hover_view_is_selected".}
+proc naHoverViewFire*(widgetId: uint32) {.importc: "na_hover_view_fire".}
+
+# --- images (UIImage registry, mirrors macOS image.m) ----------------------
+
+proc naImageFromFile*(path: cstring): int64 {.importc: "na_image_from_file".}
+proc naImageFromBase64*(data: cstring): int64 {.
+  importc: "na_image_from_base64".}
+proc naImageDestroy*(handle: int64) {.importc: "na_image_destroy".}
+proc naImageExists*(handle: int64): bool {.importc: "na_image_exists".}
+proc naImageGetSize*(handle: int64, outW, outH: ptr float64) {.
+  importc: "na_image_get_size".}
+proc naImageGetSource*(handle: int64, outBuf: cstring, outMax: cint) {.
+  importc: "na_image_get_source".}
+proc naImageGetFormat*(handle: int64): cstring {.
+  importc: "na_image_get_format".}
+proc naImageToBase64*(handle: int64): cstring {.
+  importc: "na_image_to_base64".}
+proc naImageSaveToFile*(handle: int64, path: cstring): bool {.
+  importc: "na_image_save_to_file".}
+proc naImageNativePtr*(handle: int64): pointer {.
+  importc: "na_image_native_ptr".}
+
+# --- clipboard (UIPasteboard) ------------------------------------------------
+
+proc naClipboardSetText*(text: cstring) {.importc: "na_clipboard_set_text".}
+proc naClipboardGetText*(): cstring {.importc: "na_clipboard_get_text".}
+proc naClipboardClear*() {.importc: "na_clipboard_clear".}
+proc naClipboardChangeCount*(): cint {.importc: "na_clipboard_change_count".}
+proc naClipboardSetImageHandle*(handle: int64) {.
+  importc: "na_clipboard_set_image_handle".}
+proc naClipboardGetImageHandle*(): int64 {.
+  importc: "na_clipboard_get_image_handle".}
+proc naClipboardSetFilePaths*(paths: ptr cstring, count: cint) {.
+  importc: "na_clipboard_set_file_paths".}
+proc naClipboardGetFilePaths*(outCount: ptr cint): ptr cstring {.
+  importc: "na_clipboard_get_file_paths".}
+proc naClipboardFreeString*(text: cstring) {.
+  importc: "na_clipboard_free_string".}
+proc naClipboardFreeStringList*(list: ptr cstring, count: cint) {.
+  importc: "na_clipboard_free_string_list".}
+
+# --- preferences (NSUserDefaults suite) --------------------------------------
+
+proc naPrefsOpen*(scope: cstring): pointer {.importc: "na_prefs_open".}
+proc naPrefsClose*(handle: pointer) {.importc: "na_prefs_close".}
+proc naPrefsSet*(handle: pointer, key, value: cstring): bool {.
+  importc: "na_prefs_set".}
+proc naPrefsGet*(handle: pointer, key: cstring, outBuf: cstring,
+                 outMax: cint): bool {.
+  importc: "na_prefs_get".}
+proc naPrefsRemove*(handle: pointer, key: cstring): bool {.
+  importc: "na_prefs_remove".}
+proc naPrefsClear*(handle: pointer): bool {.importc: "na_prefs_clear".}
+proc naPrefsContains*(handle: pointer, key: cstring): bool {.
+  importc: "na_prefs_contains".}
+proc naPrefsSize*(handle: pointer): cint {.importc: "na_prefs_size".}
+proc naPrefsRefreshKeys*(handle: pointer) {.
+  importc: "na_prefs_refresh_keys".}
+proc naPrefsSnapshotCount*(): cint {.importc: "na_prefs_snapshot_count".}
+proc naPrefsSnapshotKey*(index: cint, outBuf: cstring,
+                         outMax: cint): bool {.
+  importc: "na_prefs_snapshot_key".}
+
+# --- keychain (secure storage) -------------------------------------------------
+
+proc naKeychainSet*(scope, key, value: cstring): bool {.
+  importc: "na_keychain_set".}
+proc naKeychainGet*(scope, key: cstring, outBuf: cstring,
+                    outMax: cint): bool {.
+  importc: "na_keychain_get".}
+proc naKeychainRemove*(scope, key: cstring): bool {.
+  importc: "na_keychain_remove".}
+proc naKeychainContains*(scope, key: cstring): bool {.
+  importc: "na_keychain_contains".}
+proc naKeychainClear*(scope: cstring): bool {.
+  importc: "na_keychain_clear".}
+proc naKeychainRefreshKeys*(scope: cstring) {.
+  importc: "na_keychain_refresh_keys".}
+proc naKeychainSnapshotCount*(): cint {.
+  importc: "na_keychain_snapshot_count".}
+proc naKeychainSnapshotKey*(index: cint, outBuf: cstring,
+                            outMax: cint): bool {.
+  importc: "na_keychain_snapshot_key".}
+proc naKeychainSize*(scope: cstring): cint {.
+  importc: "na_keychain_size".}
+
+# --- app services (url opener, accessibility, launch-at-login) ------------------
+
+proc naUrlOpen*(url: cstring, errOut: cstring, errMax: cint): bool {.
+  importc: "na_url_open".}
+proc naAccessibilityEnable*() {.importc: "na_accessibility_enable".}
+proc naAccessibilityIsEnabled*(): bool {.
+  importc: "na_accessibility_is_enabled".}
+proc naLalDefaultId*(): cstring {.importc: "na_lal_default_id".}
+proc naLalDefaultDisplayName*(): cstring {.
+  importc: "na_lal_default_display_name".}
+proc naLalDefaultProgramPath*(): cstring {.
+  importc: "na_lal_default_program_path".}
+proc naLalIsSupported*(): bool {.importc: "na_lal_is_supported".}
+proc naLalEnable*(id: cstring): bool {.importc: "na_lal_enable".}
+proc naLalDisable*(id: cstring): bool {.importc: "na_lal_disable".}
+proc naLalIsEnabled*(id: cstring): bool {.importc: "na_lal_is_enabled".}
+
+# --- local notifications (UNUserNotificationCenter) -----------------------------
+
+type
+  NaNotifAuthFn* = proc(granted: cint, ctx: pointer) {.cdecl.}
+  NaNotifResponseFn* = proc(id: cuint, action: cstring,
+                            ctx: pointer) {.cdecl.}
+
+proc naNotificationsSupported*(): bool {.
+  importc: "na_notifications_supported".}
+proc naNotificationsAuthStatus*(): cint {.
+  importc: "na_notifications_auth_status".}
+proc naNotificationsRequestAuth*(fn: NaNotifAuthFn, ctx: pointer) {.
+  importc: "na_notifications_request_auth".}
+proc naNotificationsSetResponseCallback*(fn: NaNotifResponseFn,
+    ctx: pointer) {.
+  importc: "na_notifications_set_response_callback".}
+proc naNotificationsShow*(title, subtitle, body: cstring,
+                          defaultSound: bool): cuint {.
+  importc: "na_notifications_show".}
+proc naNotificationsCancel*(id: cuint) {.
+  importc: "na_notifications_cancel".}
+
+# --- alerts (UIAlertController) + simple dialogs ---------------------------------
+
+proc naAlertCreate*(title, message: cstring, style: cint): int64 {.
+  importc: "na_alert_create".}
+proc naAlertDestroy*(handle: int64) {.importc: "na_alert_destroy".}
+type NaAlertClickFn* = proc(handle: int64, widgetId: cuint,
+                            ctx: pointer) {.cdecl.}
+proc naAlertSetClickCallback*(fn: NaAlertClickFn) {.
+  importc: "na_alert_set_click_callback".}
+proc naAlertAddButton*(handle: int64, label: cstring, isDefault: bool,
+                       widgetId: cuint) {.
+  importc: "na_alert_add_button".}
+proc naAlertButtonCount*(handle: int64): cint {.
+  importc: "na_alert_button_count".}
+proc naAlertSetAccessoryView*(handle: int64, viewPtr: pointer) {.
+  importc: "na_alert_set_accessory_view".}
+proc naAlertRunModal*(handle: int64): cint {.importc: "na_alert_run_modal".}
+proc naAlertStopModal*(handle: int64) {.importc: "na_alert_stop_modal".}
+
+proc naDialogCreate*(title, message: cstring): int64 {.
+  importc: "na_dialog_create".}
+proc naDialogDestroy*(handle: int64) {.importc: "na_dialog_destroy".}
+proc naDialogSetTitle*(handle: int64, title: cstring) {.
+  importc: "na_dialog_set_title".}
+proc naDialogSetMessage*(handle: int64, message: cstring) {.
+  importc: "na_dialog_set_message".}
+proc naDialogIsOpen*(handle: int64): bool {.importc: "na_dialog_is_open".}
+proc naDialogRunModal*(handle: int64) {.importc: "na_dialog_run_modal".}
+proc naDialogClose*(handle: int64): bool {.importc: "na_dialog_close".}
+
+# --- file dialogs (UIDocumentPickerViewController) ----------------------------------
+
+proc naOpenPanelCreate*(title: cstring): pointer {.
+  importc: "na_open_panel_create".}
+proc naOpenPanelSetCanChooseDirectories*(p: pointer, value: bool) {.
+  importc: "na_open_panel_set_can_choose_directories".}
+proc naOpenPanelSetAllowsMultiple*(p: pointer, value: bool) {.
+  importc: "na_open_panel_set_allows_multiple".}
+proc naOpenPanelSetFilters*(p: pointer, extensions: ptr cstring,
+                            count: cint) {.
+  importc: "na_open_panel_set_filters".}
+proc naOpenPanelSetInitialDirectory*(p: pointer, path: cstring) {.
+  importc: "na_open_panel_set_initial_directory".}
+proc naOpenPanelRunModal*(p: pointer, outPaths: ptr ptr cstring): cint {.
+  importc: "na_open_panel_run_modal".}
+proc naSavePanelCreate*(title: cstring, defaultName: cstring): pointer {.
+  importc: "na_save_panel_create".}
+proc naSavePanelSetNameField*(p: pointer, name: cstring) {.
+  importc: "na_save_panel_set_name_field".}
+proc naSavePanelSetFilters*(p: pointer, extensions: ptr cstring,
+                            count: cint) {.
+  importc: "na_save_panel_set_filters".}
+proc naSavePanelRunModal*(p: pointer): cstring {.
+  importc: "na_save_panel_run_modal".}
+
+# --- menus (action-sheet popup, registry mirrors macOS ids) --------------------------
+
+type NaMenuEventFn* = proc(kind: cint, id: uint32, ctx: pointer) {.cdecl.}
+
+proc naMenuCreate*(): uint32 {.importc: "na_menu_create".}
+proc naMenuFree*(id: uint32) {.importc: "na_menu_free".}
+proc naMenuItemCreate*(label: cstring, itemType: cint): uint32 {.
+  importc: "na_menu_item_create".}
+proc naMenuItemFree*(id: uint32) {.importc: "na_menu_item_free".}
+proc naMenuAddItem*(menuId, itemId: uint32) {.importc: "na_menu_add_item".}
+proc naMenuInsertItem*(menuId, itemId: uint32, index: cint) {.
+  importc: "na_menu_insert_item".}
+proc naMenuRemoveItem*(menuId, itemId: uint32): bool {.
+  importc: "na_menu_remove_item".}
+proc naMenuClear*(menuId: uint32) {.importc: "na_menu_clear".}
+proc naMenuItemSetLabel*(id: uint32, label: cstring) {.
+  importc: "na_menu_item_set_label".}
+proc naMenuItemGetTitle*(id: uint32): cstring {.
+  importc: "na_menu_item_get_title".}
+proc naMenuItemSetIconPtr*(id: uint32, uiImagePtr: pointer) {.
+  importc: "na_menu_item_set_icon_ptr".}
+proc naMenuItemSetTooltip*(id: uint32, tooltip: cstring) {.
+  importc: "na_menu_item_set_tooltip".}
+proc naMenuItemSetEnabled*(id: uint32, enabled: bool) {.
+  importc: "na_menu_item_set_enabled".}
+proc naMenuItemIsEnabled*(id: uint32): bool {.
+  importc: "na_menu_item_is_enabled".}
+proc naMenuItemSetState*(id: uint32, state: cint) {.
+  importc: "na_menu_item_set_state".}
+proc naMenuItemSetRadioGroup*(id: uint32, group: cint) {.
+  importc: "na_menu_item_set_radio_group".}
+proc naMenuItemGetRadioGroup*(id: uint32): cint {.
+  importc: "na_menu_item_get_radio_group".}
+proc naMenuItemSetAccelerator*(id: uint32, key: cstring,
+                               modifiers: cuint) {.
+  importc: "na_menu_item_set_accelerator".}
+proc naMenuItemSetSubmenu*(itemId, submenuMenuId: uint32) {.
+  importc: "na_menu_item_set_submenu".}
+proc naMenuPopup*(menuId: uint32, x, y: float64, placement: cint) {.
+  importc: "na_menu_popup".}
+proc naMenuCancelTracking*(menuId: uint32) {.
+  importc: "na_menu_cancel_tracking".}
+proc naMenuSetEventCallback*(fn: NaMenuEventFn, ctx: pointer) {.
+  importc: "na_menu_set_event_callback".}
+
+# --- drag and drop (UIDropInteraction) --------------------------------------------------
+
+type
+  NaDropEventFn* = proc(widgetId: cuint, paths: ptr cstring, count: cint,
+                        ctx: pointer) {.cdecl.}
+
+proc naDropSetEventCallback*(fn: NaDropEventFn, ctx: pointer) {.
+  importc: "na_drop_set_event_callback".}
+proc naViewSetDropEnabled*(viewPtr: pointer, enabled: bool,
+                           widgetId: cuint) {.
+  importc: "na_view_set_drop_enabled".}
+
+# --- per-view context menus -----------------------------------------------------
+
+proc naViewSetContextMenu*(viewPtr: pointer, menuId: uint32) {.
+  importc: "na_view_set_context_menu".}
+proc naViewGetContextMenu*(viewPtr: pointer): uint32 {.
+  importc: "na_view_get_context_menu".}
+proc naViewOpenContextMenu*(viewPtr: pointer): bool {.
+  importc: "na_view_open_context_menu".}
+
+# --- popovers (UIPopoverPresentationController) -----------------------------------
+
+proc naPopoverCreate*(): int64 {.importc: "na_popover_create".}
+proc naPopoverDestroy*(handle: int64) {.importc: "na_popover_destroy".}
+proc naPopoverContentView*(handle: int64): pointer {.
+  importc: "na_popover_content_view".}
+proc naPopoverSetSize*(handle: int64, w: float64, h: float64) {.
+  importc: "na_popover_set_size".}
+proc naPopoverShow*(handle: int64, anchorView: pointer, edge: cint) {.
+  importc: "na_popover_show".}
+proc naPopoverClose*(handle: int64) {.importc: "na_popover_close".}
+proc naPopoverIsShown*(handle: int64): bool {.
+  importc: "na_popover_is_shown".}
+type NaPopoverCloseFn* = proc(handle: int64, ctx: pointer) {.cdecl.}
+proc naPopoverSetCloseCallback*(fn: NaPopoverCloseFn) {.
+  importc: "na_popover_set_close_callback".}
+
+# --- window toolbars (UIToolbar) ---------------------------------------------------
+
+proc naToolbarAttach*(windowId: uint32): int64 {.
+  importc: "na_toolbar_attach".}
+type
+  NaToolbarClickFn* = proc(widgetId: cuint, ctx: pointer) {.cdecl.}
+  NaToolbarSearchFn* = proc(widgetId: cuint, submitted: bool,
+                            text: cstring) {.cdecl.}
+proc naToolbarSetClickCallback*(fn: NaToolbarClickFn) {.
+  importc: "na_toolbar_set_click_callback".}
+proc naToolbarAddItem*(handle: int64, label: cstring, symbolName: cstring,
+                       widgetId: cuint): cint {.
+  importc: "na_toolbar_add_item".}
+proc naToolbarAddSpace*(handle: int64, flexible: bool,
+                        widgetId: cuint): cint {.
+  importc: "na_toolbar_add_space".}
+proc naToolbarAddSearch*(handle: int64, placeholder: cstring,
+                         widgetId: cuint): cint {.
+  importc: "na_toolbar_add_search".}
+proc naToolbarRemoveItem*(handle: int64, widgetId: cuint) {.
+  importc: "na_toolbar_remove_item".}
+proc naToolbarItemCount*(handle: int64): cint {.
+  importc: "na_toolbar_item_count".}
+proc naToolbarSetItemTooltip*(handle: int64, widgetId: cuint,
+                              tooltip: cstring) {.
+  importc: "na_toolbar_set_item_tooltip".}
+proc naToolbarSetItemEnabled*(handle: int64, widgetId: cuint,
+                              enabled: bool) {.
+  importc: "na_toolbar_set_item_enabled".}
+proc naToolbarIsItemEnabled*(handle: int64, widgetId: cuint): bool {.
+  importc: "na_toolbar_is_item_enabled".}
+proc naToolbarSetDisplayMode*(handle: int64, mode: cint) {.
+  importc: "na_toolbar_set_display_mode".}
+proc naToolbarSetSizeMode*(handle: int64, small: bool) {.
+  importc: "na_toolbar_set_size_mode".}
+proc naToolbarSetAllowsCustomization*(handle: int64, allowed: bool) {.
+  importc: "na_toolbar_set_allows_customization".}
+proc naToolbarSetShowsBaselineSeparator*(handle: int64, show: bool) {.
+  importc: "na_toolbar_set_shows_baseline_separator".}
+proc naToolbarSetSelectedItem*(handle: int64, widgetId: cuint) {.
+  importc: "na_toolbar_set_selected_item".}
+proc naToolbarGetSearchText*(handle: int64, widgetId: cuint): cstring {.
+  importc: "na_toolbar_get_search_text".}
+proc naToolbarSetSearchCallback*(fn: NaToolbarSearchFn) {.
+  importc: "na_toolbar_set_search_callback".}
+proc naToolbarFireSearch*(widgetId: cuint, submitted: bool, text: cstring) {.
+  importc: "na_toolbar_fire_search".}

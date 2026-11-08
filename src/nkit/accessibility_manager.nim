@@ -6,11 +6,11 @@ elif defined(linux):
   import ./platform/linux/gfunctions
 
 proc enableAccessibility*() =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naAccessibilityEnable()
 
 proc isAccessibilityEnabled*(): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naAccessibilityIsEnabled()
   else:
     false

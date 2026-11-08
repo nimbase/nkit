@@ -105,7 +105,7 @@ else:
   import nkit/notifications
   import nkit/shortcut
   import nkit/shortcut_manager
-  when defined(macosx):
+  when defined(macosx) and not defined(ios):
     import nkit/dock
     import nkit/menubar
     import nkit/gui/table
@@ -131,6 +131,8 @@ else:
   import nkit/gui/card
   import nkit/gui/badge
   import nkit/gui/tabs
+  import nkit/gui/tabbed
+  import nkit/gui/tabstrip
   import nkit/gui/avatar
   import nkit/gui/accordion
   import nkit/gui/appdsl
@@ -159,7 +161,7 @@ else:
   export image, keyboard_monitor, mouse_monitor
   export clipboard, file_dialog, drag_drop, notifications, alert
   export shortcut, shortcut_manager
-  when defined(macosx):
+  when defined(macosx) and not defined(ios):
     export dock
     export menubar
     export table
@@ -169,7 +171,7 @@ else:
   export input, textarea, switch_widget, slider
   export progress, segmented, select, datepicker, imageview
   export colorwell
-  export stack, scroll, webview, card, badge, tabs, avatar
+  export stack, scroll, webview, card, badge, tabs, tabbed, tabstrip, avatar
   export accordion
   export hover_router
   export sidebar, sugar, toast

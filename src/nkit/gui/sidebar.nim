@@ -45,7 +45,7 @@ proc selectIndex*(sb: Sidebar, index: int) =
   ## Marks the given item selected and emits the selection event.
   if index < 0 or index >= sb.items.len or index == sb.selectedIndexValue:
     return
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     if sb.selectedIndexValue >= 0 and sb.selectedIndexValue < sb.items.len:
       naHoverViewSetSelected(sb.items[sb.selectedIndexValue].native, false)
     naHoverViewSetSelected(sb.items[index].native, true)
@@ -77,7 +77,7 @@ proc addSectionHeader*(sb: Sidebar, title: string): Label =
 
 proc addItem*(sb: Sidebar, title: string, symbolName = "", badgeText = ""): SidebarItem =
   let itemVid = allocate(typeTagGuiWidget)
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     let hoverPtr = naHoverViewCreate(itemVid.uint32)
   else:
     let hoverPtr: pointer = nil

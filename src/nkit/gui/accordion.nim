@@ -72,7 +72,7 @@ proc addItem*(acc: Accordion, title: string, contentView: View,
   ## Appends a section. contentHeight of 0 auto-measures the content's
   ## fitting size; pass an explicit height for scrollable or dynamic bodies.
   let headerVid = allocate(typeTagGuiWidget)
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     let hoverPtr = naHoverViewCreate(headerVid.uint32)
   else:
     let hoverPtr: pointer = nil
@@ -180,7 +180,7 @@ proc isSingleOpen*(acc: Accordion): bool =
 
 proc fireHeaderClick*(acc: Accordion, index: int) =
   ## Full-stack test hook.
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     if index >= 0 and index < acc.items.len:
       fireHoverHandler(acc.items[index].header.nativeKey)
 

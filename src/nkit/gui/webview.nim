@@ -653,3 +653,11 @@ when defined(macosx):
 
   proc getDefaultWebContextMenuEnabled*(wv: WebView): bool =
     naWebviewGetContextMenuEnabled(wv.native)
+
+  proc setTransparentBackground*(wv: WebView, enabled: bool) =
+    ## Makes the webview itself see-through (KVC `drawsBackground` off +
+    ## clear under-page color) so a transparent page shows whatever is
+    ## behind the window. The page still has to paint transparently -
+    ## transparent CSS plus a transparent canvas (xterm.js
+    ## `allowTransparency`). Default false.
+    naWebviewSetTransparent(wv.native, enabled)

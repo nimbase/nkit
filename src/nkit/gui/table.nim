@@ -6,7 +6,7 @@
 ## Header clicks arrive as `TableSortEvent` — sort in Nim with `sortBy`
 ## (or your own comparator + `setRows`), then the indicator follows.
 
-when defined(macosx):
+when defined(macosx) and not defined(ios):
   import std/tables
   import std/algorithm
   import std/sequtils

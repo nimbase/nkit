@@ -12,14 +12,14 @@ elif defined(linux):
 var handlers = initTable[uint32, proc()]()
 var armed = false
 
-when defined(macosx) or defined(linux):
+when defined(macosx) or defined(ios) or defined(linux):
   proc hoverRouterTrampoline(widgetId: uint32, ctx: pointer) {.cdecl.} =
     let h = handlers.getOrDefault(widgetId)
     if not h.isNil:
       h()
 
 proc ensureHoverRouter*() =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     if not armed:
       naHoverSetEventCallback(hoverRouterTrampoline, nil)
       armed = true
@@ -33,6 +33,6 @@ proc unregisterHoverHandler*(widgetId: uint32) =
 
 proc fireHoverHandler*(widgetId: uint32) =
   ## Test hook: simulates a click on the hover-backed view.
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     ensureHoverRouter()
     naHoverViewFire(widgetId)

@@ -268,8 +268,16 @@ void na_view_set_frame_callback(void* view_ptr,
   }
 }
 
-void na_view_set_drop_enabled(void* view_ptr, bool enabled,
-                              uint32_t widget_id) {
-  // Drag and drop arrives with the services phase.
-  (void)view_ptr; (void)enabled; (void)widget_id;
+void na_view_focus(void* view_ptr) {
+  UIView* view = (__bridge UIView*)view_ptr;
+  if (!view) {
+    return;
+  }
+  if ([NSThread isMainThread]) {
+    [view becomeFirstResponder];
+  } else {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [view becomeFirstResponder];
+    });
+  }
 }

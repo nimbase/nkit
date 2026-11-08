@@ -106,6 +106,13 @@ bool na_view_is_hidden(void* ptr) {
   return view && view.hidden == YES;
 }
 
+void na_view_focus(void* ptr) {
+  NSView* view = (__bridge NSView*)ptr;
+  if (view && view.window) {
+    [view.window makeFirstResponder:view];
+  }
+}
+
 void na_view_set_tooltip(void* ptr, const char* tooltip) {
   NSView* view = (__bridge NSView*)ptr;
   if (view) {

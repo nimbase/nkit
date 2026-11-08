@@ -734,6 +734,22 @@ int na_window_get_visual_effect(uint32_t id) {
   return effect ? effect.intValue : 0;
 }
 
+void na_window_set_transparent(uint32_t id, bool transparent) {
+  NSWindow* window = window_for(id);
+  if (!window) return;
+  ensure_tables();
+  if (transparent) {
+    window.opaque = NO;
+    window.backgroundColor = [NSColor clearColor];
+  } else {
+    // Mirror the visual-effect reset path: stock opaque window.
+    window.opaque = YES;
+    window.backgroundColor = [NSColor windowBackgroundColor];
+  }
+  window.hasShadow = YES;
+  [window invalidateShadow];
+}
+
 void na_window_start_dragging(uint32_t id) {
   NSWindow* window = window_for(id);
   if (!window) return;

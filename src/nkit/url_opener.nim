@@ -31,7 +31,7 @@ proc sharedUrlOpener*(): UrlOpener =
   result = sharedUrlOpenerInstance
 
 proc isSupported*(opener: UrlOpener): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     true
   else:
     false
@@ -64,7 +64,7 @@ proc open*(opener: UrlOpener, url: string): UrlOpenResult =
   let validated = validate(url)
   if not validated.success:
     return validated
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     var errBuf: array[256, char]
     let opened = naUrlOpen(url.cstring, cast[cstring](addr errBuf[0]), cint(errBuf.len))
     if opened:

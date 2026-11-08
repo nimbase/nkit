@@ -1187,6 +1187,39 @@ bool na_webview_get_context_menu_enabled(void* ptr) {
   return !web || web.webContextMenuEnabled == YES;
 }
 
+// --- Transparent background (terminal-style see-through) ---
+//
+// WKWebView has no public transparency switch: the standard approach is
+// KVC on the private `drawsBackground` flag plus a clear
+// under-page color, so the page's own (transparent) background shows
+// whatever is behind the window.
+
+void na_webview_set_transparent(void* ptr, bool transparent) {
+  NAWebView* web = (__bridge NAWebView*)ptr;
+  if (!web) {
+    return;
+  }
+  if (transparent) {
+    @try {
+      [web setValue:@(NO) forKey:@"drawsBackground"];
+    } @catch (NSException* e) {
+      (void)e;
+    }
+    if ([web respondsToSelector:@selector(setUnderPageBackgroundColor:)]) {
+      web.underPageBackgroundColor = [NSColor clearColor];
+    }
+  } else {
+    @try {
+      [web setValue:@(YES) forKey:@"drawsBackground"];
+    } @catch (NSException* e) {
+      (void)e;
+    }
+    if ([web respondsToSelector:@selector(setUnderPageBackgroundColor:)]) {
+      web.underPageBackgroundColor = nil;
+    }
+  }
+}
+
 // Full-stack test hook: replays an event without a live page load.
 void na_webview_fire(uint32_t widget_id, int kind, const char* arg1,
                      const char* arg2, double num, uint64_t num2) {

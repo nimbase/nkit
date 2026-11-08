@@ -12,7 +12,7 @@
 ##   outline.setRowTexts(1, @["Inbox", "42"])
 ##   outline.setRowTexts(2, @["Drafts", "3"])
 
-when defined(macosx):
+when defined(macosx) and not defined(ios):
   import std/tables
   import std/strutils
   import ../foundation/id_allocator

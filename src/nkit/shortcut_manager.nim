@@ -138,7 +138,7 @@ proc newShortcutManager*(): ShortcutManager =
   initEmitter(result)
 
 proc isSupported*(sm: ShortcutManager): bool =
-  when defined(macosx) or defined(linux):
+  when (defined(macosx) and not defined(ios)) or defined(linux):
     true
   else:
     false
@@ -147,13 +147,13 @@ proc isAvailable*(sm: ShortcutManager, accelerator: string): bool =
   accelerator notin sm.byAccelerator
 
 proc platformRegister(sc: Shortcut): bool =
-  when defined(macosx) or defined(linux):
+  when (defined(macosx) and not defined(ios)) or defined(linux):
     naHotkeyRegister(uint32(sc.id), sc.accelerator.cstring)
   else:
     false
 
 proc platformUnregister(sc: Shortcut): bool =
-  when defined(macosx) or defined(linux):
+  when (defined(macosx) and not defined(ios)) or defined(linux):
     naHotkeyUnregister(uint32(sc.id))
   else:
     false
@@ -252,7 +252,7 @@ var sharedShortcutManagerInstance: ShortcutManager
 proc sharedShortcutManager*(): ShortcutManager =
   if sharedShortcutManagerInstance.isNil:
     result = newShortcutManager()
-    when defined(macosx) or defined(linux):
+    when (defined(macosx) and not defined(ios)) or defined(linux):
       proc hotkeyTrampoline(id: cuint, ctx: pointer) {.cdecl.} =
         let sm = sharedShortcutManager()
         let sid = uint32(id).ShortcutId

@@ -36,7 +36,7 @@ import nkit/gui/toast
 import nkit/gui/accordion
 import nkit/gui/stack
 import nkit/gui/router
-when defined(macosx):
+when defined(macosx) and not defined(ios):
   import nkit/menubar
   import nkit/application
   import nkit/gui/table
@@ -254,7 +254,7 @@ proc pick*(items: openArray[string]): ViewNode =
   ## A dropdown (NSPopUpButton) populated with `items`.
   toNode(newSelect(items))
 
-when defined(macosx):
+when defined(macosx) and not defined(ios):
   proc table*(columns: openArray[string],
               rows: openArray[seq[string]] = [],
               allowMultiple = false): ViewNode =
@@ -662,7 +662,7 @@ proc onSelect*(n: ViewNode,
   doAssert n.view of Sidebar, "onSelect target is not a sidebar"
   onSelect(Sidebar(n.view), handler)
 
-when defined(macosx):
+when defined(macosx) and not defined(ios):
   proc onTableSelection*(n: ViewNode,
       handler: proc(e: TableSelectionEvent)): ListenerId =
     ## Wires a selection handler on a TableView node.
@@ -836,7 +836,7 @@ proc onCookiesResult*(n: ViewNode,
   doAssert n.view of WebView, "onCookiesResult target is not a webview"
   onCookiesResult(WebView(n.view), handler)
 
-when defined(macosx):
+when defined(macosx) and not defined(ios):
   proc webviewEx*(opts: WebViewOptions): ViewNode =
     ## An embedded browser with full options (private store, custom UA).
     toNode(newWebViewEx(opts))

@@ -18,14 +18,14 @@ var defaultDisplayNameCache: string
 var defaultProgramPathCache: string
 
 proc detectDefaults() =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     if defaultIdCache.len == 0:
       defaultIdCache = $naLalDefaultId()
       defaultDisplayNameCache = $naLalDefaultDisplayName()
       defaultProgramPathCache = $naLalDefaultProgramPath()
 
 proc isSupported*(): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naLalIsSupported()
   else:
     false
@@ -67,7 +67,7 @@ proc canUseConfiguredProgram(l: LaunchAtLogin): bool =
   l.programPath.len == 0 or l.programPath == l.defaultProgramPath
 
 proc enable*(l: LaunchAtLogin): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     if not l.canUseConfiguredProgram():
       return false
     naLalEnable(l.id.cstring)
@@ -75,13 +75,13 @@ proc enable*(l: LaunchAtLogin): bool =
     false
 
 proc disable*(l: LaunchAtLogin): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naLalDisable(l.id.cstring)
   else:
     false
 
 proc isEnabled*(l: LaunchAtLogin): bool =
-  when defined(macosx) or defined(linux):
+  when defined(macosx) or defined(ios) or defined(linux):
     naLalIsEnabled(l.id.cstring)
   else:
     false

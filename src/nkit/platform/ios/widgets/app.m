@@ -131,6 +131,24 @@ bool na_app_set_dock_icon_visible(bool visible) {
 void na_app_set_dock_menu(uint32_t menu_id) { (void)menu_id; }
 uint32_t na_app_dock_menu(void) { return 0; }
 
+static uint32_t g_main_menu_id = 0;
+
+void na_app_set_main_menu(uint32_t menu_id) {
+  // iOS has no application menu bar; the id is retained so
+  // get/set round-trip without crashing cross-platform code.
+  g_main_menu_id = menu_id;
+}
+
+uint32_t na_app_get_main_menu(void) {
+  return g_main_menu_id;
+}
+
+void na_app_set_dock_reopen_callback(na_app_fn fn, void* ctx) {
+  // iOS has no dock-reopen event; accepted and ignored for API parity.
+  (void)fn;
+  (void)ctx;
+}
+
 void na_app_set_callbacks(void* ctx,
                           na_app_fn on_started,
                           na_app_fn on_activated,
