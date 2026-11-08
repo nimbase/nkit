@@ -46,49 +46,53 @@ idiomatic Nim surface.
 ```
 $ nkit -h
 
-Development
-  init <?name:string>                  Scaffold nkit.yaml, a nimble file and a starter app
-          --here:bool
-  build <?platform:any[ios,macos]>     Produces an .app bundle under build/, including nkit.yaml
-                                       assets and icon (Apple platforms). Omitting the platform
-                                       builds for the host desktop target (macOS on Mac, Linux on
-                                       Linux)
-          --pkgr:any[nimble,clue]
-                   --release:bool
-  run <platform:any[ios,macos]> <?device:string> Targets the booted simulator, or a device by name
-          --udid:string
-Diagnostics
-  devices                              List iOS Simulator devices known to Xcode
-          --available:bool
-Simulator runtimes
-  runtimes.list                        Show the runtimes installed on this machine
-  runtimes.install <name:string>       Download e.g. "iOS 18" or "watchOS 10"
-  logs <platform:any[ios,macos]>       Stream simulator logs for the app process
-          --udid:string
-Distribution
-  bundle <?app:filepath>               Package a macOS .app into a .dmg (macOS only) Takes the app
-                                       bundle to package: nkit bundle path/to/App.app. Needs no
-                                       nkit.yaml, and with no argument takes the single .app under
-                                       build/macos. Repeat -f and -d to add several files or
-                                       directories to the volume root, alongside the app and the
-                                       Applications shortcut. -f .VolumeIcon.icns sets a custom
-                                       volume icon. --pkg also builds a pkg installer from the app
-                                       (needs a nkit.yaml for the identifier and version) and adds
-                                       it to the volume; --sign names the identity pkgbuild signs
-                                       it with.
-                           -f:string[]
-                       --file:string[]
-                           -d:string[]
-                        --dir:string[]
-                             -o:string
-                          --out:string
-                      --volname:string
-          --format:any[ULFO,UDZO,UDBZ]
-                   --fs:any[HFS+,APFS]
-                --no-applications:bool
-                            --pkg:bool
-                         --sign:string
-  clean                                Remove the build directory
+nkit 0.1.0 - unified system APIs for Android, iOS, Linux, macOS and Windows
+
+usage: nkit <command> [args] [options]
+
+Development:
+  init [name]               Scaffold nkit.yaml, a nimble file and a starter app
+      --here   scaffold in the current directory
+  build [platform]          Produces an .app bundle under build/, including nkit.yaml
+      assets and icon (Apple platforms). Omitting the platform
+      builds for the host desktop target (macOS on Mac, Linux on Linux)
+      --pkgr nimble|clue   package manager to drive the build (default: clue)
+      --release            optimized release build
+  run <platform> [device]   Targets the booted simulator, or a device by name
+      --udid id   target simulator by UDID instead of name
+
+Diagnostics:
+  devices                   List iOS Simulator devices known to Xcode
+      --available   only simulators available for install/launch
+
+Simulator runtimes:
+  runtimes list             Show the runtimes installed on this machine
+  runtimes install <name>   Download e.g. "iOS 18" or "watchOS 10"
+  logs <platform>           Stream simulator logs for the app process
+      --udid id   target simulator by UDID (default: booted)
+
+Distribution:
+  bundle [app]              Package a macOS .app into a .dmg (macOS only). Takes the app
+      bundle to package: nkit bundle path/to/App.app. Needs no
+      nkit.yaml, and with no argument takes the single .app
+      under build/macos. Repeat -f and -d to add several files or
+      directories to the volume root, alongside the app and the
+      Applications shortcut. -f .VolumeIcon.icns sets a custom volume
+      icon. --pkg also builds a pkg installer from the app (needs a
+      nkit.yaml for the identifier and version) and adds it to the
+      volume; --sign names the identity pkgbuild signs it with.
+      -f, --file file   add a file to the volume root (repeatable)
+      -d, --dir dir     add a directory to the volume root (repeatable)
+      -o, --out out     where to write the image (default: beside the app, <name>.dmg)
+      --volname name    name the mounted volume (default: app name)
+      --format ULFO|UDZO|UDBZ   ULFO (lzfse), UDZO (zlib) or UDBZ
+      --fs HFS+|APFS    HFS+ or APFS
+      --no-applications   leave out the /Applications shortcut
+      --pkg             also build a pkg installer (needs nkit.yaml)
+      --sign id         installer identity pkgbuild signs it with
+  clean                     Remove the build directory
+
+Run 'nkit <command> --help' for command details.
 ```
 
 #### Packaging a macOS app

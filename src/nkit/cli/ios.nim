@@ -1,5 +1,4 @@
 import std/[os, strutils, osproc]
-import pkg/openparser/regex
 import ./project
 
 ## iOS build pipeline helpers for the nkit CLI.
@@ -272,23 +271,44 @@ proc findDeviceUdid*(devicesOutput, query: string): string =
   ## Pure parser for `simctl list devices` text. Maps a fuzzy name like
   ## "iphone 12" to a UDID. Exact case-insensitive names win over
   ## substring matches; ambiguous or missing queries raise ValueError.
-  let uuidProg = compile("\\(([0-9A-Fa-f-]{36})\\)")
+  ## std-only: scans for the 8-4-4-4-12 parenthesized UDID by hand.
   var exact: seq[string]
   var partial: seq[string]
   for line in devicesOutput.splitLines():
     let l = line.strip()
-    if not l.contains("("):
+    var udid = ""
+    var nameEnd = -1
+    var searchFrom = 0
+    while searchFrom < l.len:
+      let openIdx = strutils.find(l, "(", searchFrom)
+      if openIdx < 0:
+        break
+      let closeIdx = strutils.find(l, ")", openIdx + 1)
+      if closeIdx < 0:
+        break
+      let inner = l[openIdx + 1 ..< closeIdx]
+      if inner.len == 36:
+        var ok = true
+        for ci, ch in inner:
+          if ci in [8, 13, 18, 23]:
+            if ch != '-':
+              ok = false
+              break
+          elif ch notin {'0' .. '9', 'a' .. 'f', 'A' .. 'F'}:
+            ok = false
+            break
+        if ok:
+          udid = inner
+          nameEnd = openIdx
+          break
+      searchFrom = closeIdx + 1
+    if udid.len == 0:
       continue
-    var vm = initRegexVM(uuidProg)
-    let m = vm.find(l)
-    if m.matched:
-      let udid = m.group(1).str(l)
-      let nameEnd = strutils.find(l, "(")
-      let devName = strip(l[0 ..< nameEnd])
-      if cmpIgnoreCase(devName, query) == 0:
-        exact.add(udid & "|" & devName)
-      elif query.toLowerAscii in devName.toLowerAscii:
-        partial.add(udid & "|" & devName)
+    let devName = strip(l[0 ..< nameEnd])
+    if cmpIgnoreCase(devName, query) == 0:
+      exact.add(udid & "|" & devName)
+    elif query.toLowerAscii in devName.toLowerAscii:
+      partial.add(udid & "|" & devName)
   for candidates in [exact, partial]:
     if candidates.len == 1:
       return candidates[0].split("|")[0]

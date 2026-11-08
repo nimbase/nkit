@@ -68,3 +68,42 @@ suite "info plist":
   test "ios plist keeps the iOS-only keys":
     let plist = renderInfoPlist("demo", "com.example.demo", "1.0", "demo")
     check "LSRequiresIPhoneOS" in plist
+
+suite "simulator device lookup":
+  const simctlSample = """
+== Devices ==
+-- iOS 18.3 --
+    iPhone 16 Pro (95DBB692-9518-4D45-A317-0BA488665BAF) (Shutdown)
+    iPhone 16 (69E8B4DD-682C-4F81-AF0F-5181BD94EDA6) (Shutdown)
+    iPad mini (A17 Pro) (CDF4120C-EF94-4C03-B39E-8B5129A3364A) (Shutdown)
+-- Unavailable: com.apple.CoreSimulator.SimRuntime.iOS-15-2 --
+    iPhone 12 (AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE) (Unavailable)
+"""
+
+  test "exact case-insensitive name wins":
+    check findDeviceUdid(simctlSample, "iphone 16") ==
+      "69E8B4DD-682C-4F81-AF0F-5181BD94EDA6"
+    check findDeviceUdid(simctlSample, "IPHONE 16 PRO") ==
+      "95DBB692-9518-4D45-A317-0BA488665BAF"
+
+  test "substring resolves when unambiguous":
+    check findDeviceUdid(simctlSample, "mini") ==
+      "CDF4120C-EF94-4C03-B39E-8B5129A3364A"
+
+  test "ambiguous substring raises":
+    var raised = false
+    try:
+      discard findDeviceUdid(simctlSample, "iphone")
+    except ValueError as e:
+      raised = true
+      check "multiple devices match" in e.msg
+    check raised
+
+  test "unknown name raises with a hint":
+    var raised = false
+    try:
+      discard findDeviceUdid(simctlSample, "pixel 9")
+    except ValueError as e:
+      raised = true
+      check "no simulator matches" in e.msg
+    check raised
