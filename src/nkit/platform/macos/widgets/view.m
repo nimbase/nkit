@@ -480,3 +480,27 @@ bool na_view_open_context_menu(void* ptr) {
   });
   return true;
 }
+
+bool na_view_snapshot(void* ptr, const char* utf8Path) {
+  NSView* view = (__bridge NSView*)ptr;
+  if (!view || !utf8Path) {
+    return false;
+  }
+  NSRect bounds = view.bounds;
+  if (bounds.size.width < 1 || bounds.size.height < 1) {
+    return false;
+  }
+  NSBitmapImageRep* rep =
+      [view bitmapImageRepForCachingDisplayInRect:bounds];
+  if (!rep) {
+    return false;
+  }
+  [view cacheDisplayInRect:bounds toBitmapImageRep:rep];
+  NSData* png = [rep representationUsingType:NSBitmapImageFileTypePNG
+                                  properties:@{}];
+  if (!png) {
+    return false;
+  }
+  NSString* path = [NSString stringWithUTF8String:utf8Path];
+  return [png writeToFile:path atomically:YES] ? true : false;
+}

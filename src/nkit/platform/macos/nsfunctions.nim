@@ -30,6 +30,7 @@
 {.compile: "widgets/webview.m".}
 {.compile: "widgets/hover.m".}
 {.compile: "widgets/toast.m".}
+{.compile: "widgets/nvgview.m".}
 {.compile: "widgets/dock.m".}
 {.compile: "widgets/colorwell.m".}
 {.passc: "-fobjc-arc".}
@@ -566,6 +567,8 @@ proc naWebviewGetContextMenuEnabled*(viewPtr: pointer): bool {.
   importc: "na_webview_get_context_menu_enabled".}
 proc naWebviewSetTransparent*(viewPtr: pointer, transparent: bool) {.
   importc: "na_webview_set_transparent".}
+proc naWebviewDrawsBackground*(viewPtr: pointer): cint {.
+  importc: "na_webview_draws_background".}
 proc naWebviewFire*(widgetId: uint32, kind: cint, arg1, arg2: cstring,
                     num: float64, num2: uint64) {.
   importc: "na_webview_fire".}
@@ -724,6 +727,7 @@ proc naMenuItemSetAccelerator*(id: uint32, key: cstring, modifiers: cuint) {.
 proc naMenuItemSetSubmenu*(itemId, submenuMenuId: uint32) {.
   importc: "na_menu_item_set_submenu".}
 proc naMenuPopup*(menuId: uint32, x, y: float64, placement: cint) {.importc: "na_menu_popup".}
+proc naMenuPopupAtMouse*(menuId: uint32, placement: cint) {.importc: "na_menu_popup_at_mouse".}
 proc naMenuCancelTracking*(menuId: uint32) {.importc: "na_menu_cancel_tracking".}
 proc naMenuSetEventCallback*(fn: NaMenuEventFn, ctx: pointer) {.
   importc: "na_menu_set_event_callback".}
@@ -915,6 +919,38 @@ type NaFrameChangedFn* = proc(width: cdouble, height: cdouble,
 proc naViewSetFrameCallback*(viewPtr: pointer, fn: NaFrameChangedFn,
                              ctx: pointer) {.importc: "na_view_set_frame_callback".}
 
+# nvg pixel view (widgets/nvgview.m). Flipped y-down, Nim-owned RGBA8.
+type NaNvgEventFn* = proc(viewId: uint32, kind: cint, a: cdouble, b: cdouble,
+                          mods: uint32, ctx: pointer) {.cdecl.}
+
+const
+  naNvgMouseDown* = 1.cint
+  naNvgMouseUp* = 2.cint
+  naNvgMouseMove* = 3.cint
+  naNvgMouseDrag* = 4.cint
+  naNvgScroll* = 5.cint
+  naNvgKeyDown* = 6.cint
+  naNvgKeyUp* = 7.cint
+  naNvgEnter* = 8.cint
+  naNvgExit* = 9.cint
+
+proc naNvgSetEventCallback*(fn: NaNvgEventFn, ctx: pointer) {.
+  importc: "na_nvg_set_event_callback".}
+proc naNvgViewCreate*(viewId: uint32): pointer {.
+  importc: "na_nvg_view_create".}
+proc naNvgViewDestroy*(viewPtr: pointer) {.
+  importc: "na_nvg_view_destroy".}
+proc naNvgViewPresent*(viewPtr: pointer, rgba: ptr uint8, w, h: cint,
+                       pointW, pointH: cdouble) {.
+  importc: "na_nvg_view_present".}
+proc naNvgViewSetFrameCallback*(viewPtr: pointer, fn: NaFrameChangedFn,
+                                ctx: pointer) {.
+  importc: "na_nvg_view_set_frame_callback".}
+proc naNvgViewScale*(viewPtr: pointer): cdouble {.
+  importc: "na_nvg_view_scale".}
+proc naNvgViewSnapshot*(viewPtr: pointer, utf8Path: cstring): bool {.
+  importc: "na_nvg_view_snapshot".}
+
 # View context menus (right-click via NSView.menu)
 proc naViewSetContextMenu*(viewPtr: pointer, menuId: uint32) {.
   importc: "na_view_set_context_menu".}
@@ -922,6 +958,8 @@ proc naViewGetContextMenu*(viewPtr: pointer): uint32 {.
   importc: "na_view_get_context_menu".}
 proc naViewOpenContextMenu*(viewPtr: pointer): bool {.
   importc: "na_view_open_context_menu".}
+proc naViewSnapshot*(viewPtr: pointer, utf8Path: cstring): bool {.
+  importc: "na_view_snapshot".}
 
 # Parking tab host (widgets/tabbed.m). Non-current children are parked
 # off-screen, never hidden or removed, so WebViews keep their layers

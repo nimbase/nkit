@@ -14,3 +14,4 @@ binDir        = "bin"
 
 requires "nim >= 2.2.10"
 requires "openparser >= 0.2.0"
+requires "nvg >= 0.1.0"
