@@ -169,7 +169,12 @@ static uint32_t nvg_mods(NSEvent* e) {
   // Flipped view: CG draws y-up, so flip to fill bounds top-left.
   CGContextTranslateCTM(ctx, 0, self.bounds.size.height);
   CGContextScaleCTM(ctx, 1.0, -1.0);
-  CGContextSetInterpolationQuality(ctx, kCGInterpolationHigh);
+  // The canvas maps 1:1 to device pixels when the host scale is
+  // right (host sizes it at points*backingScale). If a mismatch ever
+  // occurs (1x canvas on a 2x screen), smooth filtering degrades like
+  // every other AppKit view instead of showing hard blocks: at exact
+  // 1:1 the filter is a no-op, so crispness is unaffected.
+  CGContextSetInterpolationQuality(ctx, kCGInterpolationDefault);
   CGContextDrawImage(ctx, CGRectMake(0, 0, self.bounds.size.width,
                                      self.bounds.size.height),
                      img);

@@ -197,7 +197,7 @@ func renderInfoPlist*(name, bundleId, version: string,
     if isiOS:
       "    <key>LSRequiresIPhoneOS</key>\n    <true/>\n"
     else:
-      ""
+      "    <key>NSHighResolutionCapable</key>\n    <true/>\n"
   """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
