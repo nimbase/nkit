@@ -20,6 +20,7 @@ import nvg/backends/backend
 import ./scene
 import ./render
 import ./input
+import ./theme
 
 export scene
 export input
@@ -98,11 +99,11 @@ proc nvgEventTrampoline(viewId: uint32, kind: cint, a, b: cdouble,
   if evKind == nekScroll:
     ev.dx = float64(a)
     ev.dy = float64(b)
-    # Scroll keeps the last known pointer pos for hit-testing.
+    # Scroll keeps the last pointer pos for hit-testing.
     let hovered = h.root.findById(nvgHoveredId())
     if not hovered.isNil:
-      ev.x = hovered.frame.x + hovered.frame.width * 0.5
-      ev.y = hovered.frame.y + hovered.frame.height * 0.5
+      ev.x = hovered.absX + hovered.frame.width * 0.5
+      ev.y = hovered.absY + hovered.frame.height * 0.5
   elif evKind in {nekKeyDown, nekKeyUp}:
     ev.keycode = int(a)
   discard dispatchNvgInput(h.root, ev)
@@ -140,8 +141,8 @@ proc newNvgWindow*(title: string, w, h: float64,
   let vp = naNvgViewCreate(vid)
   naWindowSetRootView(win.nativeKey, vp)
   result = NvgWindow(win: win, viewPtr: vp, viewId: vid,
-    backendKind: backendKind, background: NvgColor(r: 0.94, g: 0.94,
-      b: 0.96, a: 1.0), pointW: w, pointH: h, pixelRatio: 1.0)
+    backendKind: backendKind, background: nvgWindowBg(), pointW: w,
+    pointH: h, pixelRatio: 1.0)
   hosts[vid] = result
   result.pixelRatio = currentScale(vp)
   result.ensureCanvas(max(1, int(w * result.pixelRatio)),

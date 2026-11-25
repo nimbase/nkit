@@ -38,6 +38,7 @@ when defined(macosx):
       check c.r > 0.9 and c.b > 0.9 and c.g < 0.1
       # Padding area inside the view shows the clear color.
       let bg = win.canvas.surface.getPixel(int(5.0 * sx), int(5.0 * sy))
-      check abs(bg.r - 0.94) < 0.02 and abs(bg.g - 0.94) < 0.02 and
-        abs(bg.b - 0.96) < 0.02
+      let wantBg = nvgWindowBg()
+      check abs(bg.r - wantBg.r) < 0.02 and
+        abs(bg.g - wantBg.g) < 0.02 and abs(bg.b - wantBg.b) < 0.02
       win.destroy()

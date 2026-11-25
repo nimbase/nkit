@@ -29,6 +29,11 @@ type
     cornerRadius*: float64
     drawProc*: NvgDrawProc
     dirty*: bool
+    absX*: float64
+    absY*: float64
+      ## Absolute (scene-space) origin, refreshed by `paintNode` every
+      ## frame. `frame` stays parent-local per `layout_core`; use these
+      ## (or `hitTest`) for scene-space input coordinates.
 
 proc initNvgNode*[T: NvgNode](n: T, kind: LayoutKind): T =
   discard initNode(n, kind)
@@ -129,17 +134,31 @@ method measureSelf*(n: NvgNode, maxWidth: float64,
 # --- Hit-testing (topmost, scene coords y-down) ---
 
 proc contains*(n: NvgNode, x, y: float64): bool =
+  ## Parent-local hit check (matches `frame` semantics).
   let f = n.frame
   x >= f.x and x < f.x + f.width and y >= f.y and y < f.y + f.height
 
-proc hitTest*(n: NvgNode, x, y: float64): NvgNode =
-  ## Deepest-last (topmost) node containing the point, or nil.
-  if n.collapsed or not n.contains(x, y):
+proc containsAbs*(n: NvgNode, x, y: float64): bool =
+  ## Scene-space hit check using the last painted absolute origin.
+  x >= n.absX and x < n.absX + n.frame.width and y >= n.absY and
+    y < n.absY + n.frame.height
+
+proc hitTest*(n: NvgNode, x, y: float64, ox = 0.0,
+    oy = 0.0): NvgNode =
+  ## Deepest-last (topmost) node containing the point, or nil. Frames
+  ## are parent-local, so offsets accumulate down the walk (see
+  ## `paintNode` in render.nim).
+  if n.collapsed:
+    return nil
+  let ax = n.frame.x + ox
+  let ay = n.frame.y + oy
+  if x < ax or x >= ax + n.frame.width or y < ay or
+      y >= ay + n.frame.height:
     return nil
   for i in countdown(n.children.len - 1, 0):
     let c = n.children[i]
     if c of NvgNode:
-      let hit = hitTest(NvgNode(c), x, y)
+      let hit = hitTest(NvgNode(c), x, y, ax, ay)
       if not hit.isNil:
         return hit
   result = n

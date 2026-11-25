@@ -12,24 +12,34 @@ import ./scene
 
 export scene
 
-proc paintNode*(c: Canvas, n: NvgNode) =
+proc paintNode*(c: Canvas, n: NvgNode, ox = 0.0, oy = 0.0) =
+  ## `ox/oy` accumulate parent offsets: `LayoutNode.frame` is parent-
+  ## local (native hosts compose through the NSView hierarchy), so the
+  ## flat canvas walk must add them up for absolute paint coordinates.
   if n.collapsed:
     return
   let f = n.frame
+  let ax = f.x + ox
+  let ay = f.y + oy
+  n.absX = ax
+  n.absY = ay
   c.save()
   if n.hasFill and f.width > 0.0 and f.height > 0.0:
     c.setFillPaint(nvgcanvas.solidPaint(n.fill))
     c.beginPath()
     if n.cornerRadius > 0.0:
-      c.roundedRect(f.x, f.y, f.width, f.height, n.cornerRadius)
+      c.roundedRect(ax, ay, f.width, f.height, n.cornerRadius)
     else:
-      c.rect(f.x, f.y, f.width, f.height)
+      c.rect(ax, ay, f.width, f.height)
     c.fill()
   if not n.drawProc.isNil:
-    n.drawProc(c, f)
+    var r = f
+    r.x = ax
+    r.y = ay
+    n.drawProc(c, r)
   for child in n.children:
     if child of NvgNode:
-      paintNode(c, NvgNode(child))
+      paintNode(c, NvgNode(child), ax, ay)
   c.restore()
 
 proc renderScene*(c: Canvas, root: NvgNode, w, h: float64) =
