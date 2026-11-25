@@ -56,3 +56,35 @@ suite "nvgui scene: layout + retained paint + immediate hook":
     check root.hitTest(199, 119) == root or
       root.hitTest(199, 119) == b or
       root.hitTest(199, 119) == a
+
+  test "retina scale paints layout points at device pixels":
+    # Simulates a 2x backing store: layout runs in points (200x80),
+    # paint scales to the 400x160 device canvas. A point rect must
+    # land on device pixels at 2x coordinates.
+    let left = nvgLeaf(100, 60)
+    discard left.setFill(rgb(255u8, 0u8, 0u8))
+    let root = nvgRow(left)
+    var c = newCanvas(400, 160)
+    c.setPixelRatio(2.0)
+    c.clear(rgb(255u8, 255u8, 255u8))
+    renderScene(c, root, 200.0, 80.0, 2.0)
+    # Point rect (0,0,100,60) -> device (0,0,200,120).
+    let inside = c.surface.getPixel(150, 90)
+    check inside.r > 0.9 and inside.g < 0.1 and inside.b < 0.1
+    let outside = c.surface.getPixel(250, 90)
+    check outside.r > 0.9 and outside.g > 0.9 and outside.b > 0.9
+    # Frames stay in points (hit-testing uses view coordinates).
+    check left.frame.width == 100.0
+
+  test "dirty flag tracks subtree mutations":
+    let leaf = nvgLeaf(10, 10)
+    let root = nvgRow(leaf)
+    check isDirtyTree(root) # fresh nodes start dirty
+    let headless = newNvgHeadless(100, 60, root)
+    headless.frame()
+    check not isDirtyTree(root)
+    discard leaf.setFill(rgb(255u8, 0u8, 0u8))
+    check isDirtyTree(root)
+    check isDirtyTree(leaf)
+    headless.frame()
+    check not isDirtyTree(root)

@@ -6,6 +6,7 @@
 ## immediate hook, then its children. y-down throughout: no AppKit flip
 ## here, the window host owns that boundary.
 
+import std/math
 import ../foundation/geometry
 import nvg/canvas as nvgcanvas
 import ./scene
@@ -42,26 +43,32 @@ proc paintNode*(c: Canvas, n: NvgNode, ox = 0.0, oy = 0.0) =
       paintNode(c, NvgNode(child), ax, ay)
   c.restore()
 
-proc renderScene*(c: Canvas, root: NvgNode, w, h: float64) =
-  ## Layout + full repaint. Marks the tree clean.
-  root.frame = rectangle(0.0, 0.0, w, h)
-  computeLayout(root, size(w, h))
-  paintNode(c, root)
-  root.clearDirty()
+proc snapTree(n: NvgNode) =
+  ## Snap frames to whole points after layout: fractional origins put
+  ## text and hairlines off the pixel grid and blur them (same reason
+  ## native `layout.nim` rounds view frames). Sizes round too (≤1px
+  ## error, matching native); the solver caches are untouched.
+  n.frame.x = round(n.frame.x)
+  n.frame.y = round(n.frame.y)
+  n.frame.width = max(round(n.frame.width), 0.0)
+  n.frame.height = max(round(n.frame.height), 0.0)
+  for c in n.children:
+    if c of NvgNode:
+      snapTree(NvgNode(c))
 
-proc renderSceneDirty*(c: Canvas, root: NvgNode, w, h: float64) =
-  ## Layout + repaint only when some node is dirty. Headless tests and
-  ## the future DisplayLink host share this entry point.
-  var anyDirty = false
-  proc scan(n: NvgNode) =
-    if n.dirty:
-      anyDirty = true
-    for child in n.children:
-      if child of NvgNode:
-        scan(NvgNode(child))
-  scan(root)
+proc renderScene*(c: Canvas, root: NvgNode, w, h: float64,
+    scale = 1.0) =
+  ## Layout in points (`w,h`), then paint scaled to device pixels.
+  ## nvg coordinates are device px (`pixelRatio` only tunes tessellation),
+  ## so a window host on a Retina (scale≠1) display must pass its backing
+  ## scale here — otherwise the scene paints at `1/scale` size. Headless
+  ## use stays at 1.0. Marks the tree clean.
   root.frame = rectangle(0.0, 0.0, w, h)
   computeLayout(root, size(w, h))
-  if anyDirty or true:
-    paintNode(c, root)
-    root.clearDirty()
+  snapTree(root)
+  let s = max(scale, 0.25)
+  c.save()
+  c.scale(s, s)
+  paintNode(c, root)
+  c.restore()
+  root.clearDirty()

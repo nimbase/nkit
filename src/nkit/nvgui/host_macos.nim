@@ -10,6 +10,8 @@
 import std/monotimes
 import std/times
 import std/tables
+when defined(nvguiDebug):
+  import std/syncio
 import ../window
 import ../foundation/geometry
 import ../foundation/id_allocator
@@ -44,12 +46,21 @@ type
     onRawInput*: NvgRawInputProc
     background*: NvgColor
     running*: bool
+    firstFrame*: bool
+    inputDirty*: bool
     lastTick*: MonoTime
     pointW*, pointH*: float64
     pixelRatio*: float64
 
 var hosts = initTable[uint32, NvgWindow]()
 var inputArmed = false
+
+var lastNvgWindow: NvgWindow = nil
+
+proc mostRecentNvgWindow*(): NvgWindow =
+  ## Window returned by the last newNvgWindow() call; the default mount
+  ## target for the `layout do:` template.
+  lastNvgWindow
 
 proc copyRegistries(dst, src: Canvas) =
   dst.images = src.images
@@ -74,14 +85,56 @@ proc ensureCanvas(h: NvgWindow, w, hpx: int) =
   let b = makeBackend(h.backendKind, wpx, hpxi)
   h.canvas = nvgcanvas.newCanvas(wpx, hpxi, b)
   h.canvas.setPixelRatio(h.pixelRatio)
+  when defined(nvguiDebug):
+    stderr.writeLine("[nvgui] canvas ", wpx, "x", hpxi, " points ",
+      h.pointW, "x", h.pointH, " scale ", h.pixelRatio)
   if not old.isNil:
     copyRegistries(h.canvas, old)
+
+proc currentScale(viewPtr: pointer): float64 =
+  let s = float64(naNvgViewScale(viewPtr))
+  if s <= 0.0: 1.0 else: s
+
+proc present(h: NvgWindow) =
+  let s = h.canvas.surf
+  if s.pixels.len == 0 or s.w <= 0 or s.h <= 0:
+    return
+  naNvgViewPresent(h.viewPtr, addr s.pixels[0], cint(s.w), cint(s.h),
+    cdouble(h.pointW), cdouble(h.pointH))
+
+proc paintFrame(h: NvgWindow) =
+  ## Synchronous clear+render+present+display on the main thread.
+  ## Called by the frame loop and directly by the resize trampoline:
+  ## setFrame: fires inside the tracking loop, where scheduled GCD
+  ## ticks may stall, so waiting for the next tick leaves stretched
+  ## pixels on screen through the whole drag. Pure CPU work plus a
+  ## blit; no AppKit layout calls, so re-entrancy from layout is safe.
+  if h.viewPtr.isNil or h.canvas.isNil:
+    return
+  let now = getMonoTime()
+  let dt = inMilliseconds(now - h.lastTick).float64 / 1000.0
+  h.lastTick = now
+  let animate = not h.onFrame.isNil
+  if not h.root.isNil:
+    h.canvas.clear(h.background)
+    renderScene(h.canvas, h.root, h.pointW, h.pointH, h.pixelRatio)
+  elif animate:
+    h.canvas.clear(h.background)
+  if animate:
+    h.onFrame(h.canvas, dt)
+  h.firstFrame = false
+  h.inputDirty = false
+  h.present()
+  naNvgViewDisplay(h.viewPtr)
 
 proc nvgEventTrampoline(viewId: uint32, kind: cint, a, b: cdouble,
     mods: uint32, ctx: pointer) {.cdecl.} =
   let h = hosts.getOrDefault(viewId)
   if h.isNil or h.root.isNil:
     return
+  # Any input may change visuals (hover states, custom drawProcs):
+  # repaint on the next tick even if no node marked itself dirty.
+  h.inputDirty = true
   let evKind =
     case int(kind)
     of naNvgMouseDown: nekPress
@@ -93,6 +146,13 @@ proc nvgEventTrampoline(viewId: uint32, kind: cint, a, b: cdouble,
     of naNvgKeyUp: nekKeyUp
     of naNvgEnter: nekEnter
     of naNvgExit: nekExit
+    of naNvgRMouseDown: nekRightPress
+    of naNvgRMouseUp: nekRightRelease
+    of naNvgMMouseDown: nekMiddlePress
+    of naNvgMMouseUp: nekMiddleRelease
+    of naNvgRMouseDrag: nekRightDrag
+    of naNvgMMouseDrag: nekMiddleDrag
+    of naNvgDoubleClick: nekDoubleClick
     else: nekMove
   var ev = NvgInputEvent(kind: evKind, x: float64(a), y: float64(b),
     mods: modsFromBits(mods))
@@ -115,19 +175,25 @@ proc nvgEventTrampoline(viewId: uint32, kind: cint, a, b: cdouble,
 proc nvgResizeTrampoline(w, h: cdouble, ctx: pointer) {.cdecl.} =
   let viewId = cast[uint](ctx)
   let host = hosts.getOrDefault(uint32(viewId))
-  if host.isNil:
+  if host.isNil or host.viewPtr.isNil:
     return
   host.pointW = float64(w)
   host.pointH = float64(h)
+  # Paint synchronously: this fires inside the tracking loop where
+  # scheduled ticks may stall. Without this the drag shows stretched
+  # pixels until mouse-up even though the size is already known here.
+  host.pixelRatio = currentScale(host.viewPtr)
+  host.ensureCanvas(max(1, int(host.pointW * host.pixelRatio)),
+    max(1, int(host.pointH * host.pixelRatio)))
+  if host.root.isNil:
+    return
+  host.root.dirty = true
+  host.paintFrame()
 
 proc ensureInputArmed() =
   if not inputArmed:
     naNvgSetEventCallback(nvgEventTrampoline, nil)
     inputArmed = true
-
-proc currentScale(viewPtr: pointer): float64 =
-  let s = float64(naNvgViewScale(viewPtr))
-  if s <= 0.0: 1.0 else: s
 
 proc newNvgWindow*(title: string, w, h: float64,
     backendKind = nbCpu): NvgWindow =
@@ -140,15 +206,23 @@ proc newNvgWindow*(title: string, w, h: float64,
   let vid = allocate(typeTagGuiWidget).uint32
   let vp = naNvgViewCreate(vid)
   naWindowSetRootView(win.nativeKey, vp)
+  # The window server stretches the whole window backing store during a
+  # live resize unless the window opts out (the per-view
+  # preservesContent flag alone does not stop it). This window exists
+  # solely to host the pixel view. Native windows keep the default.
+  naWindowSetPreservesContentDuringLiveResize(win.nativeKey, false)
+  when defined(nvguiDebug):
+    stderr.writeLine("[nvgui] window live-resize stretch disabled")
   result = NvgWindow(win: win, viewPtr: vp, viewId: vid,
     backendKind: backendKind, background: nvgWindowBg(), pointW: w,
-    pointH: h, pixelRatio: 1.0)
+    pointH: h, pixelRatio: 1.0, firstFrame: true)
   hosts[vid] = result
   result.pixelRatio = currentScale(vp)
   result.ensureCanvas(max(1, int(w * result.pixelRatio)),
     max(1, int(h * result.pixelRatio)))
   naNvgViewSetFrameCallback(vp, nvgResizeTrampoline,
     cast[pointer](cast[uint](vid)))
+  lastNvgWindow = result
 
 proc setRoot*(h: NvgWindow, root: NvgNode) =
   h.root = root
@@ -168,28 +242,36 @@ proc setOnRawInput*(h: NvgWindow, p: NvgRawInputProc) =
 proc canvasSize*(h: NvgWindow): tuple[w, hp: int] =
   (h.canvas.width, h.canvas.height)
 
-proc present(h: NvgWindow) =
-  let s = h.canvas.surf
-  if s.pixels.len == 0 or s.w <= 0 or s.h <= 0:
-    return
-  naNvgViewPresent(h.viewPtr, addr s.pixels[0], cint(s.w), cint(s.h),
-    cdouble(h.pointW), cdouble(h.pointH))
-
 proc tick(h: NvgWindow) =
-  if not h.running:
+  if not h.running or h.viewPtr.isNil:
     return
-  let now = getMonoTime()
-  let dt = inMilliseconds(now - h.lastTick).float64 / 1000.0
-  h.lastTick = now
   h.pixelRatio = currentScale(h.viewPtr)
+  # Poll the live view bounds every frame: the constructor size is the
+  # window frame (includes title bar). naViewGetFrame works on any NSView.
+  var fx, fy, fw, fh: float64
+  naViewGetFrame(h.viewPtr, addr fx, addr fy, addr fw, addr fh)
+  if fw > 0.0 and fh > 0.0 and (fw != h.pointW or fh != h.pointH):
+    when defined(nvguiDebug):
+      stderr.writeLine("[nvgui] view bounds ", fw, "x", fh,
+        " (was ", h.pointW, "x", h.pointH, ")")
+    h.pointW = fw
+    h.pointH = fh
+    # Layout depends on size: a resize alone must repaint even with
+    # no other dirty state, or the gated loop would keep presenting
+    # the stale canvas stretched into the new bounds.
+    if not h.root.isNil:
+      h.root.dirty = true
   h.ensureCanvas(max(1, int(h.pointW * h.pixelRatio)),
     max(1, int(h.pointH * h.pixelRatio)))
-  if not h.root.isNil:
-    h.canvas.clear(h.background)
-    renderScene(h.canvas, h.root, h.pointW, h.pointH)
-  if not h.onFrame.isNil:
-    h.onFrame(h.canvas, dt)
-  h.present()
+  # Retained mode paints only when dirty: a clean tree with no
+  # immediate hook costs one bounds query per tick (~0% CPU). An
+  # installed onFrame hook implies animation and repaints every tick.
+  # (Resize increments paint synchronously in nvgResizeTrampoline;
+  # by the time the tick runs the tree is usually clean again.)
+  let animate = not h.onFrame.isNil
+  if animate or h.firstFrame or h.inputDirty or
+      (not h.root.isNil and isDirtyTree(h.root)):
+    h.paintFrame()
   let self = h
   dispatchAfterMain(16) do ():
     self.tick()

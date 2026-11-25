@@ -136,20 +136,26 @@ proc newNvgButton*(title: string, fontSize = 13.0): NvgButton =
     paintButton(self, c, r))
   onHover(self, proc(n: NvgNode, entered: bool) =
     if self.enabled:
-      self.hovered = entered)
+      self.hovered = entered
+      self.dirty = true)
   onPress(self, proc(n: NvgNode, ev: NvgInputEvent) =
     if not self.enabled:
       return
     case ev.kind
     of nekPress:
       self.pressed = true
+      self.dirty = true
     of nekRelease:
       let was = self.pressed
       self.pressed = false
+      self.dirty = true
       if was and not self.tapHandler.isNil:
         self.tapHandler()
     of nekDrag:
-      self.pressed = self.containsAbs(ev.x, ev.y)
+      let inside = self.containsAbs(ev.x, ev.y)
+      if inside != self.pressed:
+        self.pressed = inside
+        self.dirty = true
     else:
       discard)
 

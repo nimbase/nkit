@@ -23,6 +23,13 @@ enum {
   NA_NVG_KEY_UP = 7,
   NA_NVG_ENTER = 8,
   NA_NVG_EXIT = 9,
+  NA_NVG_RMOUSE_DOWN = 10,
+  NA_NVG_RMOUSE_UP = 11,
+  NA_NVG_MMOUSE_DOWN = 12,
+  NA_NVG_MMOUSE_UP = 13,
+  NA_NVG_RMOUSE_DRAG = 14,
+  NA_NVG_MMOUSE_DRAG = 15,
+  NA_NVG_DOUBLE_CLICK = 16,
 };
 
 static na_nvg_event_fn g_nvg_fn = NULL;
@@ -61,8 +68,19 @@ static uint32_t nvg_mods(NSEvent* e) {
     _pw = 0;
     _ph = 0;
     self.wantsLayer = YES;
+    // Redraw the layer on every setFrame: step (not just on
+    // setNeedsDisplay) so resize increments always repaint.
+    self.layerContentsRedrawPolicy =
+        NSViewLayerContentsRedrawDuringViewResize;
   }
   return self;
+}
+
+// Never bit-stretch stale pixels during a live resize: redraw every
+// increment instead. (Default YES keeps stretching the old backing
+// store and only redraws when the drag ends.)
+- (BOOL)preservesContentDuringLiveResize {
+  return NO;
 }
 
 - (void)dealloc {
@@ -188,6 +206,12 @@ static uint32_t nvg_mods(NSEvent* e) {
   [[self window] makeFirstResponder:self];
   NSPoint p = [self localPoint:event];
   [self fire:NA_NVG_MOUSE_DOWN a:p.x b:p.y mods:nvg_mods(event)];
+  if (event.clickCount == 2) {
+    // Double-click rides along as its own event right after the second
+    // down, so press visuals and tap counting behave like native
+    // buttons (tap fires on each release-inside, double handlers once).
+    [self fire:NA_NVG_DOUBLE_CLICK a:p.x b:p.y mods:nvg_mods(event)];
+  }
 }
 
 - (void)mouseUp:(NSEvent*)event {
@@ -208,12 +232,39 @@ static uint32_t nvg_mods(NSEvent* e) {
 - (void)rightMouseDown:(NSEvent*)event {
   [[self window] makeFirstResponder:self];
   NSPoint p = [self localPoint:event];
-  [self fire:NA_NVG_MOUSE_DOWN a:p.x b:p.y mods:nvg_mods(event)];
+  [self fire:NA_NVG_RMOUSE_DOWN a:p.x b:p.y mods:nvg_mods(event)];
+  if (event.clickCount == 2) {
+    [self fire:NA_NVG_DOUBLE_CLICK a:p.x b:p.y mods:nvg_mods(event)];
+  }
 }
 
 - (void)rightMouseUp:(NSEvent*)event {
   NSPoint p = [self localPoint:event];
-  [self fire:NA_NVG_MOUSE_UP a:p.x b:p.y mods:nvg_mods(event)];
+  [self fire:NA_NVG_RMOUSE_UP a:p.x b:p.y mods:nvg_mods(event)];
+}
+
+- (void)rightMouseDragged:(NSEvent*)event {
+  NSPoint p = [self localPoint:event];
+  [self fire:NA_NVG_RMOUSE_DRAG a:p.x b:p.y mods:nvg_mods(event)];
+}
+
+- (void)otherMouseDown:(NSEvent*)event {
+  [[self window] makeFirstResponder:self];
+  NSPoint p = [self localPoint:event];
+  [self fire:NA_NVG_MMOUSE_DOWN a:p.x b:p.y mods:nvg_mods(event)];
+  if (event.clickCount == 2) {
+    [self fire:NA_NVG_DOUBLE_CLICK a:p.x b:p.y mods:nvg_mods(event)];
+  }
+}
+
+- (void)otherMouseUp:(NSEvent*)event {
+  NSPoint p = [self localPoint:event];
+  [self fire:NA_NVG_MMOUSE_UP a:p.x b:p.y mods:nvg_mods(event)];
+}
+
+- (void)otherMouseDragged:(NSEvent*)event {
+  NSPoint p = [self localPoint:event];
+  [self fire:NA_NVG_MMOUSE_DRAG a:p.x b:p.y mods:nvg_mods(event)];
 }
 
 - (void)scrollWheel:(NSEvent*)event {
@@ -295,6 +346,17 @@ double na_nvg_view_scale(void* ptr) {
     return (double)screen.backingScaleFactor;
   }
   return 1.0;
+}
+
+void na_nvg_view_display(void* ptr) {
+  // Push a pending present to glass immediately instead of waiting
+  // for the next display pass. Used after resize repaints: display
+  // scheduling during a live resize drag can otherwise coalesce until
+  // mouse-up, leaving stretched pixels on screen. No-op when clean.
+  NANvgView* view = (__bridge NANvgView*)ptr;
+  if (view) {
+    [view displayIfNeeded];
+  }
 }
 
 bool na_nvg_view_snapshot(void* ptr, const char* utf8Path) {

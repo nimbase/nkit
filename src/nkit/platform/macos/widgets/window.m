@@ -734,8 +734,14 @@ int na_window_get_visual_effect(uint32_t id) {
   return effect ? effect.intValue : 0;
 }
 
-void na_window_set_transparent(uint32_t id, bool transparent) {
+void na_window_set_preserves_content_during_live_resize(uint32_t id,
+                                                          bool preserve) {
   NSWindow* window = window_for(id);
+  if (!window) return;
+  window.preservesContentDuringLiveResize = preserve ? YES : NO;
+}
+
+void na_window_set_transparent(uint32_t id, bool transparent) {  NSWindow* window = window_for(id);
   if (!window) return;
   ensure_tables();
   if (transparent) {

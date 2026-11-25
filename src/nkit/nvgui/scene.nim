@@ -54,6 +54,20 @@ proc clearDirty*(n: NvgNode) =
     if c of NvgNode:
       NvgNode(c).clearDirty()
 
+proc isDirtyTree*(n: NvgNode): bool =
+  ## True when this node or any descendant needs repaint. The host
+  ## frame loop skips rasterization entirely when the tree is clean
+  ## (and no immediate `onFrame` hook is installed), so idle windows
+  ## cost ~0% CPU. Anything that changes visuals must mark dirty:
+  ## all built-in setters do; custom `drawProc`s reacting to input
+  ## are covered by the host's per-event repaint flag.
+  if n.dirty:
+    return true
+  for c in n.children:
+    if c of NvgNode and isDirtyTree(NvgNode(c)):
+      return true
+  false
+
 proc setFill*(n: NvgNode, c: NvgColor): NvgNode {.discardable.} =
   n.fill = c
   n.hasFill = true

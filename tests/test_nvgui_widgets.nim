@@ -85,3 +85,21 @@ suite "nvgui widgets (headless)":
       abs(track.g - acc.g) < 0.05 and abs(track.b - acc.b) < 0.05)
     p.setFraction(1.0)
     check p.fraction == 1.0
+
+  test "hover and press mark the button dirty for repaint":
+    clearNvgHandlers()
+    let b = newNvgButton("x")
+    let headless = newNvgHeadless(200, 80, b)
+    headless.clear(nvgWindowBg())
+    headless.frame()
+    check not isDirtyTree(b)
+    check dispatchNvgInput(b,
+      NvgInputEvent(kind: nekMove, x: 100.0, y: 40.0))
+    check b.hovered
+    check isDirtyTree(b)
+    headless.frame()
+    check not isDirtyTree(b)
+    check dispatchNvgInput(b,
+      NvgInputEvent(kind: nekPress, x: 100.0, y: 40.0))
+    check b.pressed
+    check isDirtyTree(b)

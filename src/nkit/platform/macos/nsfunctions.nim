@@ -188,6 +188,9 @@ proc naWindowGetDragRegion*(id: uint32): float64 {.importc: "na_window_get_drag_
 proc naWindowSetVisualEffect*(id: uint32, effect: cint) {.importc: "na_window_set_visual_effect".}
 proc naWindowGetVisualEffect*(id: uint32): cint {.importc: "na_window_get_visual_effect".}
 proc naWindowSetTransparent*(id: uint32, transparent: bool) {.importc: "na_window_set_transparent".}
+proc naWindowSetPreservesContentDuringLiveResize*(id: uint32,
+    preserve: bool) {.
+  importc: "na_window_set_preserves_content_during_live_resize".}
 
 proc naWindowStartDragging*(id: uint32) {.importc: "na_window_start_dragging".}
 proc naWindowListIds*(outIds: ptr uint32, maxCount: cint): cint {.importc: "na_window_list_ids".}
@@ -933,6 +936,13 @@ const
   naNvgKeyUp* = 7.cint
   naNvgEnter* = 8.cint
   naNvgExit* = 9.cint
+  naNvgRMouseDown* = 10.cint
+  naNvgRMouseUp* = 11.cint
+  naNvgMMouseDown* = 12.cint
+  naNvgMMouseUp* = 13.cint
+  naNvgRMouseDrag* = 14.cint
+  naNvgMMouseDrag* = 15.cint
+  naNvgDoubleClick* = 16.cint
 
 proc naNvgSetEventCallback*(fn: NaNvgEventFn, ctx: pointer) {.
   importc: "na_nvg_set_event_callback".}
@@ -948,6 +958,8 @@ proc naNvgViewSetFrameCallback*(viewPtr: pointer, fn: NaFrameChangedFn,
   importc: "na_nvg_view_set_frame_callback".}
 proc naNvgViewScale*(viewPtr: pointer): cdouble {.
   importc: "na_nvg_view_scale".}
+proc naNvgViewDisplay*(viewPtr: pointer) {.
+  importc: "na_nvg_view_display".}
 proc naNvgViewSnapshot*(viewPtr: pointer, utf8Path: cstring): bool {.
   importc: "na_nvg_view_snapshot".}
 

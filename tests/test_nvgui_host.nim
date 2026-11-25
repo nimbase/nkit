@@ -42,3 +42,30 @@ when defined(macosx):
       check abs(bg.r - wantBg.r) < 0.02 and
         abs(bg.g - wantBg.g) < 0.02 and abs(bg.b - wantBg.b) < 0.02
       win.destroy()
+
+    test "programmatic resize repaints synchronously at the new size":
+      # Exercises the resize path (setFrame: -> trampoline -> sync
+      # paintFrame): after the resize the canvas matches the content
+      # view and still shows scene content, without waiting for ticks.
+      let app = initApplication()
+      let box = nvgLeaf(200, 120)
+      discard box.setFill(rgb(0u8, 255u8, 0u8))
+      let win = newNvgWindow("nvgui resize test", 240.0, 160.0)
+      win.setRoot(box)
+      win.show()
+      discard runMainThreadLoopFor(1500)
+      let (w0, h0) = win.canvasSize()
+      check w0 == 240
+      check h0 < 160 and h0 > 100 # content excludes the title bar
+      win.win.setSize(size(300.0, 220.0), false)
+      discard runMainThreadLoopFor(1500)
+      let (w1, h1) = win.canvasSize()
+      check w1 == 300
+      check h1 > h0
+      # Box is fixed 200x120 at the origin: still green after resize.
+      let sx1 = float64(w1) / win.pointW
+      let sy1 = float64(h1) / win.pointH
+      let g = win.canvas.surface.getPixel(int(100.0 * sx1),
+        int(60.0 * sy1))
+      check g.g > 0.9 and g.r < 0.1 and g.b < 0.1
+      win.destroy()

@@ -12,6 +12,7 @@ import ./nvgui/input
 import ./nvgui/theme
 import ./nvgui/text
 import ./nvgui/widgets
+import ./nvgui/sugar
 
 export color
 export scene
@@ -22,7 +23,10 @@ export input
 export theme
 export text
 export widgets
+export sugar
 
 when defined(macosx):
   import ./nvgui/host_macos
+  import ./nvgui/appdsl_nvg
   export host_macos
+  export appdsl_nvg
