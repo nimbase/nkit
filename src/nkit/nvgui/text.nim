@@ -173,13 +173,13 @@ var lcdSubpixel* = true
   ## Master switch for LCD-subpixel tiles on 1x backings. Off keeps
   ## the grayscale path everywhere (escape hatch for odd panels).
 
-var lcdChroma* = 0.25
+var lcdChroma* = 0.15
   ## Fraction of subpixel color kept after the FIR filter: 1.0 is raw
   ## fringes (sharpest, most colored), 0.0 is monochrome (identical to
   ## the grayscale tile). The filter already conserves energy; this
   ## pulls each subpixel toward the pixel mean to keep fringes subtle
-  ## at reading distance (0.5 reads yellowish on dark themes, 0.25
-  ## neutral). Part of the tile cache key.
+  ## at reading distance (0.5 reads yellow on dark themes, 0.25 still
+  ## warm, 0.15 neutral). Part of the tile cache key.
 
 type
   TextImage* = object
