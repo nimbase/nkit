@@ -337,6 +337,33 @@ void na_nvg_view_set_frame_callback(void* ptr, na_frame_changed_fn2 fn,
   }
 }
 
+double na_nvg_view_scale_dbg(void* ptr, int* hasWin, double* winScale,
+    double* mainScale) {
+  // Scale-source breakdown for -d:nvguiDebug: distinguishes "view has
+  // no window yet" from "window reports 1.0" from "main screen is 1.0".
+  NANvgView* view = (__bridge NANvgView*)ptr;
+  *hasWin = 0;
+  *winScale = -1.0;
+  *mainScale = -1.0;
+  NSScreen* screen = [NSScreen mainScreen];
+  if (screen) {
+    *mainScale = (double)screen.backingScaleFactor;
+  }
+  if (!view) {
+    return 1.0;
+  }
+  NSWindow* win = view.window;
+  if (win) {
+    *hasWin = 1;
+    *winScale = (double)win.backingScaleFactor;
+    return *winScale;
+  }
+  if (screen) {
+    return *mainScale;
+  }
+  return 1.0;
+}
+
 double na_nvg_view_scale(void* ptr) {
   NANvgView* view = (__bridge NANvgView*)ptr;
   if (!view) {

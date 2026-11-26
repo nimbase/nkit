@@ -52,6 +52,9 @@ type
     lastTick*: MonoTime
     pointW*, pointH*: float64
     pixelRatio*: float64
+    lastLoggedScale*: float64
+      ## Last ratio emitted by the scale debug line; tick only logs on
+      ## change so steady state stays quiet.
 
 var hosts = initTable[uint32, NvgWindow]()
 var inputArmed = false
@@ -95,6 +98,20 @@ proc ensureCanvas(h: NvgWindow, w, hpx: int) =
 proc currentScale(viewPtr: pointer): float64 =
   let s = float64(naNvgViewScale(viewPtr))
   if s <= 0.0: 1.0 else: s
+
+when defined(nvguiDebug):
+  proc logScaleDbg(h: NvgWindow, why: string) =
+    ## Scale-source breakdown: distinguishes "view has no window yet"
+    ## from "window reports 1.0" from "main screen is 1.0". Called at
+    ## show and whenever tick observes a ratio change.
+    var hw: cint = 0
+    var ws, ms: cdouble = -1.0
+    discard naNvgViewScaleDbg(h.viewPtr, addr hw, addr ws, addr ms)
+    let cw = if h.canvas.isNil: -1 else: h.canvas.width
+    let ch = if h.canvas.isNil: -1 else: h.canvas.height
+    stderr.writeLine("[nvgui] scale(", why, ") ratio=", h.pixelRatio,
+      " hasWin=", hw, " win=", ws, " main=", ms,
+      " canvas=", cw, "x", ch, " points=", h.pointW, "x", h.pointH)
 
 proc present(h: NvgWindow) =
   let s = h.canvas.surf
@@ -256,6 +273,10 @@ proc tick(h: NvgWindow) =
   if not h.running or h.viewPtr.isNil:
     return
   h.pixelRatio = currentScale(h.viewPtr)
+  when defined(nvguiDebug):
+    if h.pixelRatio != h.lastLoggedScale:
+      h.lastLoggedScale = h.pixelRatio
+      logScaleDbg(h, "tick")
   # Poll the live view bounds every frame: the constructor size is the
   # window frame (includes title bar). naViewGetFrame works on any NSView.
   var fx, fy, fw, fh: float64
@@ -293,6 +314,9 @@ proc show*(h: NvgWindow) =
     h.running = true
     h.lastTick = getMonoTime()
     h.pixelRatio = currentScale(h.viewPtr)
+    when defined(nvguiDebug):
+      h.lastLoggedScale = h.pixelRatio
+      logScaleDbg(h, "show")
     let self = h
     dispatchAfterMain(16) do ():
       self.tick()

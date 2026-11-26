@@ -958,6 +958,9 @@ proc naNvgViewSetFrameCallback*(viewPtr: pointer, fn: NaFrameChangedFn,
   importc: "na_nvg_view_set_frame_callback".}
 proc naNvgViewScale*(viewPtr: pointer): cdouble {.
   importc: "na_nvg_view_scale".}
+proc naNvgViewScaleDbg*(viewPtr: pointer, hasWin: ptr cint,
+    winScale, mainScale: ptr cdouble): cdouble {.
+  importc: "na_nvg_view_scale_dbg".}
 proc naNvgViewDisplay*(viewPtr: pointer) {.
   importc: "na_nvg_view_display".}
 proc naNvgViewSnapshot*(viewPtr: pointer, utf8Path: cstring): bool {.
