@@ -173,6 +173,14 @@ var lcdSubpixel* = true
   ## Master switch for LCD-subpixel tiles on 1x backings. Off keeps
   ## the grayscale path everywhere (escape hatch for odd panels).
 
+var lcdChroma* = 0.25
+  ## Fraction of subpixel color kept after the FIR filter: 1.0 is raw
+  ## fringes (sharpest, most colored), 0.0 is monochrome (identical to
+  ## the grayscale tile). The filter already conserves energy; this
+  ## pulls each subpixel toward the pixel mean to keep fringes subtle
+  ## at reading distance (0.5 reads yellowish on dark themes, 0.25
+  ## neutral). Part of the tile cache key.
+
 type
   TextImage* = object
     id*: int
@@ -204,13 +212,16 @@ type
       ## Stripe order the tile was baked with (LCD tiles only;
       ## grayscale tiles ignore it but still key on it so an order
       ## flip re-renders instead of serving stale RGB).
+    chroma*: float64
+      ## Chroma fraction the tile was baked with (see `lcdChroma`).
 
 proc sameInputs(e: TextImage, s: string, size: float64,
     w: FontWeight, col: NvgColor, scale: float64, ha: TextHAlign,
     va: TextVAlign, binX, binY: SubpixelBin): bool =
   e.id != 0 and e.txt == s and e.size == size and e.weight == w and
     e.color == col and e.scale == scale and e.ha == ha and e.va == va and
-    e.binX == binX and e.binY == binY and e.order == lcdOrder
+    e.binX == binX and e.binY == binY and e.order == lcdOrder and
+    e.chroma == lcdChroma
 
 proc imageLive(c: Canvas, id: int): bool =
   if id == 0:
@@ -287,14 +298,20 @@ proc renderTextImageLcd(c: Canvas, font: TextFont, s: string,
     covs[i] = (fw[0] * raw[max(i - 2, 0)] + fw[1] * raw[max(i - 1, 0)] +
       fw[2] * raw[i] + fw[3] * raw[min(i + 1, n - 1)] +
       fw[4] * raw[min(i + 2, n - 1)]) / 256.0
+  # Chroma tame toward the pixel mean (see `lcdChroma`), then
+  # gamma and colorize per channel as in the grayscale path.
   var px = newSeq[uint8](cw * ch * 4)
   let bgr = lcdOrder == loBGR
+  let keep = clamp(lcdChroma, 0.0, 1.0)
   for y in 0 ..< ch:
     for x in 0 ..< cw:
       let di = (y * cw + x) * 4
+      let bi = (y * cw + x) * 3
+      let m = (covs[bi] + covs[bi + 1] + covs[bi + 2]) / 3.0
       var lift = [0.0, 0.0, 0.0]
       for k in 0 ..< 3:
-        lift[k] = pow(clamp01(covs[(y * cw + x) * 3 + k]), invG) * pa
+        lift[k] = pow(clamp01(m + (covs[bi + k] - m) * keep), invG) *
+          pa
       var (lr, lg, lb) =
         if bgr: (lift[2], lift[1], lift[0])
         else: (lift[0], lift[1], lift[2])
@@ -324,6 +341,7 @@ proc renderTextImageLcd(c: Canvas, font: TextFont, s: string,
     return TextImage()
   TextImage(id: id, txt: s, size: size, weight: w, color: color,
     scale: sc, ha: ha, va: va, binX: binX, binY: binY, order: lcdOrder,
+    chroma: lcdChroma,
     ox: (float64(cx0) - penX) / sc, oy: (float64(cy0) - penY) / sc,
     w: cw, h: ch)
 
@@ -418,6 +436,7 @@ proc renderTextImage(c: Canvas, font: TextFont, s: string,
   # with the same anchors need no shaping: dest = livePen + (ox, oy).
   TextImage(id: id, txt: s, size: size, weight: w, color: color,
     scale: sc, ha: ha, va: va, binX: binX, binY: binY, order: lcdOrder,
+    chroma: lcdChroma,
     ox: (float64(cx0) - penX) / sc, oy: (float64(cy0) - penY) / sc,
     w: cw, h: ch)
 

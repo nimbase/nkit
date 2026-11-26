@@ -3,6 +3,7 @@
 
 import std/unittest
 import std/math
+import std/tables
 import nkit/nvgui/text
 import nvg/canvas as nvgcanvas
 
@@ -12,7 +13,7 @@ proc spreadAt(c: Canvas, x, y: int): float64 =
   let p = c.surface.getPixel(x, y)
   max(p.r, max(p.g, p.b)) - min(p.r, min(p.g, p.b))
 
-proc fringeCount(c: Canvas, thresh = 0.05): int =
+proc fringeCount(c: Canvas, thresh = 0.02): int =
   for y in 0 ..< c.surf.h:
     for x in 0 ..< c.surf.w:
       if spreadAt(c, x, y) > thresh:
@@ -31,10 +32,22 @@ suite "nvgui lcd tiles":
       c.setPixelRatio(1.0)
       c.clear(nvgcanvas.rgb(255, 255, 255))
       var cache = TextImage()
+      # Fractional pen (bin sbOne): subpixel phase the tile must bake.
+      # An integer pen on grid-fit stems separates nothing by design.
       paintCachedText(c, cache, "Hamburgefon", 13.0, fwRegular,
-        dark, 10.0, 30.0, thaLeft, tvaMiddle)
+        dark, 10.3, 30.0, thaLeft, tvaMiddle)
       check cache.id != 0
-      check fringeCount(c) > 0
+      # Read the baked tile directly: grayscale tiles store bitwise
+      # identical R/G/B, so any spread proves subpixel separation
+      # (surface sampling is already proven bit-exact at 1:1).
+      let img = c.images[cache.id]
+      var mx = 0.0
+      for i in 0 ..< img.w * img.h:
+        let r = float64(img.pixels[i * 4]) / 255.0
+        let g = float64(img.pixels[i * 4 + 1]) / 255.0
+        let b = float64(img.pixels[i * 4 + 2]) / 255.0
+        mx = max(mx, max(r, max(g, b)) - min(r, min(g, b)))
+      check mx > 0.02
 
   test "bgr order mirrors rgb channels":
     if not hasUiFont():
