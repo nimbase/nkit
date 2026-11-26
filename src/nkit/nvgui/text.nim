@@ -236,8 +236,11 @@ proc renderTextImage(c: Canvas, font: TextFont, s: string,
   tmp.setPixelRatio(sc)
   tmp.clear(rgbaf(0, 0, 0, 0))
   tmp.setFillPaint(nvgcanvas.solidPaint(color))
-  # All sizes grid-fit at paint time (harfnim picks Normal vs Light by
-  # size; positions and advances stay exactly harfnim's).
+  # All sizes grid-fit at paint time (harfnim picks the target from
+  # the device ppem — Normal at >= 20 device px, Light below — and
+  # runs the TrueType interpreter when the font carries bytecode,
+  # falling back to the autohinter otherwise; positions and advances
+  # stay exactly harfnim's). Without -d:nvgHinted gridFit is a no-op.
   discard tmp.fillText(font, sizeD, penX, penY, s, ha, va,
     gridFit = true)
   let ink = tmp.textBounds(font, sizeD, penX, penY, s, ha, va)
