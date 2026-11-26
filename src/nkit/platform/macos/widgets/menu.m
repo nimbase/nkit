@@ -408,6 +408,43 @@ static double primary_screen_height(void) {
   return screens[0].frame.size.height;
 }
 
+void na_menu_popup_at_mouse(uint32_t menu_id, int placement) {
+  // Popup at the live cursor position (screen coordinates, bottom-left
+  // origin). Unlike na_menu_popup this needs no caller-supplied point and
+  // no primary-screen height math, so it stays correct on Retina,
+  // multi-monitor and fullscreen-Space setups where Web-space screenX/Y
+  // conversions drift. Placement adjusts exactly like na_menu_popup but in
+  // bottom-origin space (a top-space `y -= h` is a bottom-space `y += h`).
+  NSMenu* menu = g_menus[@(menu_id)];
+  if (!menu) {
+    return;
+  }
+  NSPoint location = [NSEvent mouseLocation];
+  NSSize size = menu.size;
+  double width = size.width;
+  double height = size.height;
+  switch (placement) {
+    case 0: location.x -= width / 2.0; location.y += height; break;
+    case 1: location.y += height; break;
+    case 2: location.x -= width; location.y += height; break;
+    case 3: location.y += height / 2.0; break;
+    case 4: break;
+    case 5: location.y += height; break;
+    case 6: location.x -= width / 2.0; break;
+    case 7: break;
+    case 8: location.x -= width; break;
+    case 9: location.x -= width; location.y += height / 2.0; break;
+    case 10: location.x -= width; break;
+    case 11: location.y += height; break;
+    default: break;
+  }
+  dispatch_async(dispatch_get_main_queue(), ^{
+    @autoreleasepool {
+      [menu popUpMenuPositioningItem:nil atLocation:location inView:nil];
+    }
+  });
+}
+
 void na_menu_popup(uint32_t menu_id, double x, double y_top_left, int placement) {
   NSMenu* menu = g_menus[@(menu_id)];
   if (!menu) {

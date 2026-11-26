@@ -2,9 +2,10 @@
 ## `NvgNode`, ready to drop into `row`/`column` trees.
 ##
 ## Mirrors `gui/sugar` naming for the ported subset (text, buttons,
-## progress, separators, layout combinators). Widgets without an nvg
-## counterpart yet (inputs, sliders, selects, cards, tabs, webviews)
-## are intentionally absent — see `widgets.nim` and Phase 5.
+## sliders, switches, progress, separators, layout combinators).
+## Widgets without an nvg counterpart yet (inputs, selects, cards,
+## tabs, webviews) are intentionally absent — see `widgets.nim` and
+## Phase 5.
 ## Import ONE sugar: `gui/sugar` and `nvgui/sugar` export colliding
 ## names by design.
 
@@ -65,6 +66,27 @@ proc onTap*(n: NvgNode, handler: proc()) =
   ## Wires a tap handler on a Button node.
   doAssert n of NvgButton, "onTap target is not a button"
   NvgButton(n).onTap(handler)
+
+# --- Slider / switch (interactive controls) ---
+
+proc slider*(value = 50.0, low = 0.0, high = 100.0): NvgNode =
+  ## Bootstrap-styled horizontal slider.
+  newNvgSlider(low, high, value)
+
+proc `switch`*(isOn = false): NvgNode =
+  ## Bootstrap-styled toggle switch.
+  newNvgSwitch(isOn)
+
+proc onChanged*(n: NvgNode, handler: proc(v: float64)) =
+  ## Wires a value handler on a Slider node (fires on every change,
+  ## user-driven or programmatic).
+  doAssert n of NvgSlider, "onChanged target is not a slider"
+  NvgSlider(n).onChanged(handler)
+
+proc onToggled*(n: NvgNode, handler: proc(on: bool)) =
+  ## Wires a toggle handler on a Switch node.
+  doAssert n of NvgSwitch, "onToggled target is not a switch"
+  NvgSwitch(n).onToggled(handler)
 
 # --- Progress / separator ---
 

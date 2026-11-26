@@ -48,6 +48,7 @@ type
     running*: bool
     firstFrame*: bool
     inputDirty*: bool
+    lastPaint*: MonoTime
     lastTick*: MonoTime
     pointW*, pointH*: float64
     pixelRatio*: float64
@@ -102,16 +103,24 @@ proc present(h: NvgWindow) =
   naNvgViewPresent(h.viewPtr, addr s.pixels[0], cint(s.w), cint(s.h),
     cdouble(h.pointW), cdouble(h.pointH))
 
-proc paintFrame(h: NvgWindow) =
+proc paintFrame(h: NvgWindow): bool =
   ## Synchronous clear+render+present+display on the main thread.
   ## Called by the frame loop and directly by the resize trampoline:
   ## setFrame: fires inside the tracking loop, where scheduled GCD
   ## ticks may stall, so waiting for the next tick leaves stretched
   ## pixels on screen through the whole drag. Pure CPU work plus a
   ## blit; no AppKit layout calls, so re-entrancy from layout is safe.
+  ## Rate-limited to one paint per 16 ms across all callers: setFrame:
+  ## storms during a fast drag would otherwise rasterize far past
+  ## display rate (the first frame bypasses the limit). Throttled
+  ## callers keep their dirty state, so the next tick picks them up.
+  ## Returns true when a paint happened.
   if h.viewPtr.isNil or h.canvas.isNil:
-    return
+    return false
   let now = getMonoTime()
+  if not h.firstFrame and inMilliseconds(now - h.lastPaint) < 16:
+    return false
+  h.lastPaint = now
   let dt = inMilliseconds(now - h.lastTick).float64 / 1000.0
   h.lastTick = now
   let animate = not h.onFrame.isNil
@@ -126,6 +135,7 @@ proc paintFrame(h: NvgWindow) =
   h.inputDirty = false
   h.present()
   naNvgViewDisplay(h.viewPtr)
+  true
 
 proc nvgEventTrampoline(viewId: uint32, kind: cint, a, b: cdouble,
     mods: uint32, ctx: pointer) {.cdecl.} =
@@ -188,7 +198,7 @@ proc nvgResizeTrampoline(w, h: cdouble, ctx: pointer) {.cdecl.} =
   if host.root.isNil:
     return
   host.root.dirty = true
-  host.paintFrame()
+  discard host.paintFrame()
 
 proc ensureInputArmed() =
   if not inputArmed:
@@ -271,7 +281,7 @@ proc tick(h: NvgWindow) =
   let animate = not h.onFrame.isNil
   if animate or h.firstFrame or h.inputDirty or
       (not h.root.isNil and isDirtyTree(h.root)):
-    h.paintFrame()
+    discard h.paintFrame()
   let self = h
   dispatchAfterMain(16) do ():
     self.tick()

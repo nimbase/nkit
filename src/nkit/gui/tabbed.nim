@@ -140,6 +140,8 @@ proc setTabTitle*(host: TabbedHost, id: TabId, title: string): bool =
   let i = host.findIndex(id)
   if i < 0:
     return false
+  if host.pages[i].title == title:
+    return true
   host.pages[i].title = title
   emitAsync(host, newTabbedChangedEvent(host.id))
   true

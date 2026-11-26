@@ -66,6 +66,10 @@ var rightClickers = initTable[uint32, NvgClickHandler]()
 var middleClickers = initTable[uint32, NvgClickHandler]()
 var hoveredId: uint32 = 0
 var focusId: uint32 = 0
+var captureId: uint32 = 0
+  ## Left-button drag capture: while set, `nekDrag`/`nekRelease` route to
+  ## the capture node even when the pointer leaves its bounds (slider
+  ## thumb tracking). Set on press, cleared on release.
 
 proc modsFromBits*(bits: uint32): NvgMods =
   ## AppKit modifierFlags subset: shift 1<<17, ctrl 1<<18, alt 1<<19,
@@ -127,12 +131,22 @@ proc clearNvgHandlers*() =
   middleClickers.clear()
   hoveredId = 0
   focusId = 0
+  captureId = 0
 
 proc setNvgFocus*(n: NvgNode) =
   focusId = if n.isNil: 0 else: n.id.uint32
 
+proc captureNvgInput*(n: NvgNode) =
+  ## Routes subsequent left-button drag/release events to `n` until
+  ## `releaseNvgCapture`. Used by drag controls (slider).
+  captureId = if n.isNil: 0 else: n.id.uint32
+
+proc releaseNvgCapture*() =
+  captureId = 0
+
 proc nvgFocusId*(): uint32 = focusId
 proc nvgHoveredId*(): uint32 = hoveredId
+proc nvgCaptureId*(): uint32 = captureId
 
 proc findById*(root: NvgNode, id: uint32): NvgNode =
   if root.id.uint32 == id:
@@ -185,6 +199,17 @@ proc dispatchNvgInput*(root: NvgNode, ev: NvgInputEvent): bool =
     let hit = updateHover(root, ev.x, ev.y)
     result = not hit.isNil
   of nekDrag, nekRightDrag, nekMiddleDrag:
+    # Left-button capture (slider thumb) wins over hover routing.
+    if ev.kind == nekDrag and captureId != 0:
+      let cn = root.findById(captureId)
+      if not cn.isNil:
+        discard updateHover(root, ev.x, ev.y)
+        let h = pressHandlers.getOrDefault(captureId)
+        if not h.isNil:
+          h(cn, ev)
+          return true
+        return true
+      captureId = 0 # stale (node removed): fall through to hover routing
     let hit = updateHover(root, ev.x, ev.y)
     if not hit.isNil:
       let table =
@@ -213,6 +238,17 @@ proc dispatchNvgInput*(root: NvgNode, ev: NvgInputEvent): bool =
       return true
     result = true
   of nekRelease, nekRightRelease, nekMiddleRelease:
+    # Captured release goes to the capture node (ends the drag there);
+    # the node itself clears the capture in its handler.
+    if ev.kind == nekRelease and captureId != 0:
+      let cn = root.findById(captureId)
+      if not cn.isNil:
+        let h = pressHandlers.getOrDefault(captureId)
+        if not h.isNil:
+          h(cn, ev)
+          return true
+        return true
+      captureId = 0
     let hit = root.hitTest(ev.x, ev.y)
     if hit.isNil:
       return false

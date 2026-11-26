@@ -49,6 +49,26 @@ suite "nvgui sugar":
         y: cy))
       check taps == 1
 
+  test "slider and switch constructors wire handlers":
+    clearNvgHandlers()
+    var intval = -1.0
+    var onoff = false
+    var seen = false
+    let s = slider(30.0, 0.0, 100.0)
+    check s of NvgSlider
+    check NvgSlider(s).getValue() == 30.0
+    onChanged(s, proc(v: float64) =
+      intval = v)
+    NvgSlider(s).setValue(70.0)
+    check intval == 70.0
+    let sw = `switch`(false)
+    check sw of NvgSwitch
+    onToggled(sw, proc(on: bool) =
+      onoff = on
+      seen = true)
+    NvgSwitch(sw).setOn(true)
+    check onoff and seen
+
   test "combinators compose and lay out":
     if not hasUiFont():
       echo "SKIP: no system font"

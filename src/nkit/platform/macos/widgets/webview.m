@@ -1220,6 +1220,25 @@ void na_webview_set_transparent(void* ptr, bool transparent) {
   }
 }
 
+int na_webview_draws_background(void* ptr) {
+  // TEMP diagnostics: -1 nil view, -2 no value, -3 KVC threw,
+  // otherwise the raw drawsBackground flag (1 = opaque painting).
+  NAWebView* web = (__bridge NAWebView*)ptr;
+  if (!web) {
+    return -1;
+  }
+  @try {
+    NSNumber* v = [web valueForKey:@"drawsBackground"];
+    if (!v) {
+      return -2;
+    }
+    return [v boolValue] ? 1 : 0;
+  } @catch (NSException* e) {
+    (void)e;
+    return -3;
+  }
+}
+
 // Full-stack test hook: replays an event without a live page load.
 void na_webview_fire(uint32_t widget_id, int kind, const char* arg1,
                      const char* arg2, double num, uint64_t num2) {

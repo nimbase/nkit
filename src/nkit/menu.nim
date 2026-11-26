@@ -389,6 +389,14 @@ proc close*(m: Menu): bool =
     naMenuCancelTracking(m.nativeKey)
   true
 
+when defined(macosx):
+  proc openAtMouse*(m: Menu, placement: Placement = plBottomStart) =
+    ## Popup at the live cursor position. Prefer this over `open` with a
+    ## caller-computed screen point whenever the trigger was a mouse event:
+    ## it needs no coordinate conversion and stays correct on Retina,
+    ## multi-monitor and fullscreen-Space setups.
+    naMenuPopupAtMouse(m.nativeKey, cint(ord(placement)))
+
 proc free*(m: Menu) =
   liveMenus.del(m.nativeKey)
   when defined(macosx) or defined(ios) or defined(linux):
