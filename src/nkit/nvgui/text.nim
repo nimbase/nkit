@@ -157,6 +157,23 @@ proc binOffset*(b: SubpixelBin): float64 =
   of sbThree: 0.75
 
 type
+  LcdOrder* = enum
+    loRGB
+      ## Standard subpixel stripe order (red subpixel left).
+    loBGR
+      ## Swapped panels: some 1x externals run blue-left. Wrong order
+      ## shows inverted color fringes (worse than gray); flip at
+      ## runtime if a display reads that way.
+
+var lcdOrder* = loRGB
+  ## Subpixel stripe order assumed when baking LCD tiles. Part of the
+  ## tile cache key, so flipping it re-renders.
+
+var lcdSubpixel* = true
+  ## Master switch for LCD-subpixel tiles on 1x backings. Off keeps
+  ## the grayscale path everywhere (escape hatch for odd panels).
+
+type
   TextImage* = object
     id*: int
       ## Image id on the live canvas (0 = empty, draw direct).
@@ -183,13 +200,17 @@ type
       ## test).
     w*, h*: int
       ## Crop size, device px.
+    order*: LcdOrder
+      ## Stripe order the tile was baked with (LCD tiles only;
+      ## grayscale tiles ignore it but still key on it so an order
+      ## flip re-renders instead of serving stale RGB).
 
 proc sameInputs(e: TextImage, s: string, size: float64,
     w: FontWeight, col: NvgColor, scale: float64, ha: TextHAlign,
     va: TextVAlign, binX, binY: SubpixelBin): bool =
   e.id != 0 and e.txt == s and e.size == size and e.weight == w and
     e.color == col and e.scale == scale and e.ha == ha and e.va == va and
-    e.binX == binX and e.binY == binY
+    e.binX == binX and e.binY == binY and e.order == lcdOrder
 
 proc imageLive(c: Canvas, id: int): bool =
   if id == 0:
@@ -205,6 +226,106 @@ const
     ## text looks thin and soft next to native controls. Applied to
     ## coverage only — full-coverage cores keep the exact text color
     ## and alpha, so specified colors stay exact.
+
+proc renderTextImageLcd(c: Canvas, font: TextFont, s: string,
+    size: float64, w: FontWeight, color: NvgColor, sc: float64,
+    ha: TextHAlign, va: TextVAlign, binX, binY: SubpixelBin,
+    bw, bh: int, penX, penY, sizeD: float64): TextImage =
+  ## LCD-subpixel tile for 1x backings: three renders of the same tile
+  ## at pen shifts of 0, -1/3, -2/3 device px, combined per channel.
+  ##
+  ## Render k samples a full-pixel box window starting k/3 into each
+  ## dest pixel; for an isolated edge that window holds exactly 3x the
+  ## k-th third's coverage, so channel k = clip(3*coverage_k) (a tent
+  ## response for subpixel-localized features, documented
+  ## approximation — exact for edges, which is where fringes matter).
+  ## The subpixel stream then passes a FreeType-default 5-tap FIR
+  ## ([8,77,112,77,8]/256) so full pixels stay energy-neutral and
+  ## fringes don't halo, gamma lifts each channel like the grayscale
+  ## path, and the texel alpha is the dominant channel (exact for
+  ## covered channels; the grayscale pipeline has the same
+  ## single-alpha property). Bilinear 1:1 blits reproduce baked
+  ## fringes bit-exactly (probed), so no sampler change is needed.
+  ## Costs 3x the grayscale raster on cache miss only; blits are
+  ## unchanged. Order swaps R/B for BGR panels.
+  var tmps: array[3, Canvas]
+  for k in 0 ..< 3:
+    var tmp = nvgcanvas.newCanvas(bw, bh)
+    tmp.setPixelRatio(sc)
+    tmp.clear(rgbaf(0, 0, 0, 0))
+    tmp.setFillPaint(nvgcanvas.solidPaint(color))
+    discard tmp.fillText(font, sizeD, penX - float64(k) / 3.0, penY,
+      s, ha, va, gridFit = true)
+    tmps[k] = tmp
+  let ink = tmps[1].textBounds(font, sizeD, penX - 1.0 / 3.0, penY,
+    s, ha, va)
+  if ink.w <= 0.0 or ink.h <= 0.0:
+    return TextImage()
+  var cx0 = max(0, int(floor(ink.x)) - 1)
+  var cy0 = max(0, int(floor(ink.y)) - 1)
+  let cx1 = min(tmps[1].width, int(ceil(ink.x + ink.w)) + 1)
+  let cy1 = min(tmps[1].height, int(ceil(ink.y + ink.h)) + 1)
+  if cx1 <= cx0 or cy1 <= cy0:
+    return TextImage()
+  let cw = cx1 - cx0
+  let ch = cy1 - cy0
+  let invG = 1.0 / nvguiTextGamma
+  let pa = max(color.a, 1e-6)
+  # Raw per-third coverages over the crop.
+  let n = cw * ch * 3
+  var raw = newSeq[float64](n)
+  for y in 0 ..< ch:
+    for x in 0 ..< cw:
+      for k in 0 ..< 3:
+        let si = ((cy0 + y) * tmps[k].width + (cx0 + x)) * 4
+        let a = float64(tmps[k].surface.pixels[si + 3]) / 255.0
+        raw[(y * cw + x) * 3 + k] = min(1.0, 3.0 * min(1.0, a / pa))
+  # FIR across the subpixel stream (energy-conserving).
+  const fw = [8.0, 77.0, 112.0, 77.0, 8.0]
+  var covs = newSeq[float64](n)
+  for i in 0 ..< n:
+    covs[i] = (fw[0] * raw[max(i - 2, 0)] + fw[1] * raw[max(i - 1, 0)] +
+      fw[2] * raw[i] + fw[3] * raw[min(i + 1, n - 1)] +
+      fw[4] * raw[min(i + 2, n - 1)]) / 256.0
+  var px = newSeq[uint8](cw * ch * 4)
+  let bgr = lcdOrder == loBGR
+  for y in 0 ..< ch:
+    for x in 0 ..< cw:
+      let di = (y * cw + x) * 4
+      var lift = [0.0, 0.0, 0.0]
+      for k in 0 ..< 3:
+        lift[k] = pow(clamp01(covs[(y * cw + x) * 3 + k]), invG) * pa
+      var (lr, lg, lb) =
+        if bgr: (lift[2], lift[1], lift[0])
+        else: (lift[0], lift[1], lift[2])
+      # Energy-normalize to the unshifted pixel coverage: the tent
+      # response over-deposits on subpixel-localized features (thin
+      # stems read wider than they are), which renders as bogus
+      # boldness. Anchoring total ink to the grayscale energy keeps
+      # redistribution inside the pixel (centroid still resolves to
+      # 1/3 px, which is where the sharpness comes from).
+      let s = lr + lg + lb
+      if s > 1e-9:
+        let si = ((cy0 + y) * tmps[0].width + (cx0 + x)) * 4
+        let a0 = float64(tmps[0].surface.pixels[si + 3]) / 255.0
+        let f = 3.0 * min(1.0, a0 / pa) / s
+        lr *= f
+        lg *= f
+        lb *= f
+      let av = uint8(min(255.0, max(lr, max(lg, lb)) * 255.0 + 0.5))
+      let cs = [color.r, color.g, color.b]
+      let ls = [lr, lg, lb]
+      for k in 0 ..< 3:
+        px[di + k] = uint8(min(255.0, min(1.0, cs[k]) * ls[k] *
+          255.0 + 0.5))
+      px[di + 3] = av
+  let id = c.createImageRGBA(cw, ch, {ifPremultiplied}, px)
+  if id == 0:
+    return TextImage()
+  TextImage(id: id, txt: s, size: size, weight: w, color: color,
+    scale: sc, ha: ha, va: va, binX: binX, binY: binY, order: lcdOrder,
+    ox: (float64(cx0) - penX) / sc, oy: (float64(cy0) - penY) / sc,
+    w: cw, h: ch)
 
 proc renderTextImage(c: Canvas, font: TextFont, s: string,
     size: float64, w: FontWeight, color: NvgColor, scale: float64,
@@ -228,6 +349,11 @@ proc renderTextImage(c: Canvas, font: TextFont, s: string,
   let bh = max(1, int(ceil(2.0 * (m.height + 8.0) * sc)))
   let penX = float64(bw div 2) + binOffset(binX)
   let penY = float64(bh div 2) + binOffset(binY)
+  # 1x backings get LCD-subpixel tiles (see renderTextImageLcd);
+  # larger scales stay grayscale, which is already sharp there.
+  if lcdSubpixel and sc < 1.5:
+    return renderTextImageLcd(c, font, s, size, w, color, sc, ha, va,
+      binX, binY, bw, bh, penX, penY, sizeD)
   var tmp = nvgcanvas.newCanvas(bw, bh)
   # Match the live canvas tessellation tolerance: glyph outlines are
   # flattened in device space, so the temp surface must use the same
@@ -291,7 +417,7 @@ proc renderTextImage(c: Canvas, font: TextFont, s: string,
   # Anchor the crop to the render pen in user units, so live blits
   # with the same anchors need no shaping: dest = livePen + (ox, oy).
   TextImage(id: id, txt: s, size: size, weight: w, color: color,
-    scale: sc, ha: ha, va: va, binX: binX, binY: binY,
+    scale: sc, ha: ha, va: va, binX: binX, binY: binY, order: lcdOrder,
     ox: (float64(cx0) - penX) / sc, oy: (float64(cy0) - penY) / sc,
     w: cw, h: ch)
 

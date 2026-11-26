@@ -277,8 +277,13 @@ suite "nvgui widgets (headless)":
       var cached = newCanvas(300, 100)
       cached.clear(bg)
       var tc: TextImage
-      cached.paintCachedText(tc, "volume 33", 13.0, fwRegular, col,
-        150.0, 50.0, thaCenter, tvaMiddle)
+      let lcdWas = lcdSubpixel
+      lcdSubpixel = false
+      try:
+        cached.paintCachedText(tc, "volume 33", 13.0, fwRegular, col,
+          150.0, 50.0, thaCenter, tvaMiddle)
+      finally:
+        lcdSubpixel = lcdWas
       check tc.id != 0
       var thin = 0
       var edgePx = 0
